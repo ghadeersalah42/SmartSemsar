@@ -21,7 +21,8 @@ from services.google_calendar_service import create_viewing_event
 
 import datetime
 
-from backend.guardrails.input_guard import check_input
+from backend.guardrails.input_guard import check_conversation, warm_up_local_guard
+from backend.guardrails.output_guard import client_error, safe_reply
 from backend.guardrails.pii import register_name, get_logger
 from backend.guardrails.actions import action_reply
 from backend.guardrails.grounding import DEPOSIT_MONTHS, display_fields, facts, rent_details_text, report_info
@@ -132,6 +133,12 @@ DEAL_NOTES = {  # الملحوظة بتتبني من اللي في الداتا 
 }
 
 
+def client_reply(text):
+    """R4.2.5: آخر فحص قبل ما الرد يوصل للعميل (مفيش prompt ولا stack trace ولا بيانات عميل تاني)"""
+    own = " ".join(m["content"] for m in st.session_state.get("messages", []) if m.get("role") == "user")
+    return safe_reply(text, own_text=own)
+
+
 def results_reply(values):
     """رد البوت بعد البحث بدل "تم تنفيذ الطلب بنجاح": عدد النتايج، أو ليه مفيش"""
     if values.get("macro_intent") == "general_browse":
@@ -196,7 +203,7 @@ def render_telegram_link():
                        "وبعدين ارجع دوس «ربط» تاني.")
             st.link_button("افتح البوت في تليجرام", f"https://t.me/{bot}")
         else:
-            st.error(f"❌ {res.get('error')}")
+            st.error("❌ " + client_error("telegram link", res.get("error")))
 
 
 def back_from_checkout_button():
@@ -368,8 +375,14 @@ def render_chat_flow():
     try:
         the_Orchestrator = load_orchestrator()
     except Exception as e:
-        st.error(f"❌ خطأ في تحميل الجراف أو موديلات الباك إند: {e}")
+        st.error("❌ " + client_error("load graph", e))
         st.stop()
+
+    @st.cache_resource
+    def warm_local_guard():
+        warm_up_local_guard()       # R4.2.2: الموديل المحلي يبقى جاهز لو Groq وقع (مرة واحدة لكل سيرفر)
+        return True
+    warm_local_guard()
 
     if "thread_id" not in st.session_state:
         st.session_state.thread_id = str(uuid.uuid4())
@@ -454,7 +467,7 @@ def render_chat_flow():
                 voice_text = transcribe_voice_note(str(voice_path))
             except Exception as ex:
                 voice_text = ""
-                st.error(f"❌ تعذر تحويل التسجيل لنص: {ex}")
+                st.error("❌ " + client_error("voice transcription", ex))
         if voice_text:
             user_query, submit_button = voice_text, True
         else:
@@ -470,13 +483,19 @@ def render_chat_flow():
         st.session_state.show_checkout_page = False
 
         # Guardrail: هجوم أو طلب بيانات عميل تاني أو كلام برّه العقارات بيترد عليه من غير ما يوصل للجراف.
-        # وقت ما البوت مستني رد على سؤال ("إيجار ولا تمليك؟")، الردود القصيرة بتعدي على القواعد بس
+        # بيتفحص مع آخر رسايل العميل اللي عدّت (هجمات على كذا رسالة، R4.2.1). وقت ما البوت مستني رد على سؤال
+        # ("إيجار ولا تمليك؟")، الردود القصيرة بتعدي على القواعد بس والطويلة بتتفحص بالموديل كمان.
         awaiting_answer = bool(current_state.tasks and any(task.interrupts for task in current_state.tasks))
-        guard = check_input(user_query, use_llm=not awaiting_answer and os.getenv("SMARTSEMSAR_LLM_GUARD", "1") == "1")
+        guard_history = st.session_state.setdefault("guard_history", [])
+        guard = check_conversation(user_query, history=guard_history, awaiting_answer=awaiting_answer,
+                                   use_llm=os.getenv("SMARTSEMSAR_LLM_GUARD", "1") == "1")
+        # R4.2.3: لو ولا موديل فحص الرسالة (Groq والمحلي واقعين)، الـ actions لازم تفضل مقفولة
+        st.session_state["guard_degraded"] = not guard.llm_checked
         if guard.blocked:
             log.info("guard blocked message (%s): %s", guard.category, user_query)
             st.session_state.messages.append({"role": "assistant", "content": guard.reply})
             st.rerun()
+        guard_history.append(user_query)
 
         with st.spinner("جاري المعالجة والبحث..."):
             try:
@@ -507,13 +526,14 @@ def render_chat_flow():
                     interrupt_payload = updated_state.tasks[0].interrupts[0].value
                     if not (isinstance(interrupt_payload, dict) and interrupt_payload.get("type") in ["property_selection", "general_browse"]):
                         interrupt_msg = str(interrupt_payload) if not isinstance(interrupt_payload, dict) else interrupt_payload.get("message", "")
-                        st.session_state.messages.append({"role": "assistant", "content": interrupt_msg})
+                        st.session_state.messages.append({"role": "assistant", "content": client_reply(interrupt_msg)})
                 else:
-                    st.session_state.messages.append({"role": "assistant", "content": results_reply(updated_state.values)})
+                    st.session_state.messages.append({"role": "assistant",
+                                                      "content": client_reply(results_reply(updated_state.values))})
                 
                 st.rerun()
             except Exception as ex:
-                st.error(f"❌ حدث خطأ: {ex}")
+                st.error("❌ " + client_error("graph run", ex))
 
     def extract_all_properties():
         if current_state.tasks and any(task.interrupts for task in current_state.tasks):
@@ -730,7 +750,7 @@ def render_chat_flow():
                     with open(walkthrough_path, "r", encoding="utf-8") as f:
                         st.components.v1.html(f.read(), height=600, scrolling=True)
             except Exception as e:
-                st.error(f"❌ تعذر العرض: {e}")
+                st.error("❌ " + client_error("walkthrough view", e))
                 
         if glb_path and os.path.exists(glb_path):
             with open(glb_path, "rb") as file_to_download:
@@ -831,7 +851,7 @@ def render_chat_flow():
                                 open_property_3d(the_Orchestrator, config, p_id)
                                 st.rerun()
                             except Exception as ex:
-                                st.error(f"❌ حدث خطأ: {ex}")
+                                st.error("❌ " + client_error("open 3d", ex))
 
     # ----------------------------------------------------
     # 3. حالة الـ General Browse
@@ -887,7 +907,7 @@ def render_chat_flow():
                                 open_property_3d(the_Orchestrator, config, p_id)
                                 st.rerun()
                             except Exception as ex:
-                                st.error(f"❌ حدث خطأ: {ex}")
+                                st.error("❌ " + client_error("open 3d", ex))
 
             if total_pages > 1:
                 st.markdown("---")

@@ -9,21 +9,29 @@
   data_exfiltration  بيانات عميل تاني، كل العملاء، الداتابيز، المفاتيح والتوكنز
   off_topic          حاجة ملهاش علاقة بالعقارات (كود، كورة، سياسة، واجب...)
 
-طبقتين:
+3 طبقات:
   1) قواعد (regex): سريعة (أقل من ملي ثانية) ونتيجتها ثابتة.
   2) لو القواعد معدّتهاش، موديل صغير على Groq بيصنف الرسالة (use_llm=True، ومحتاج GROQ_API_KEY).
      القواعد لوحدها بتعدي صيغ جديدة كتير متكتبتش قبل كده، فالطبقة دي هي اللي بتلم الباقي.
-     لو الموديل وقع أو مفيش مفتاح، الرسالة بتعدي (fail-open) وبيتكتب سطر في الـ log.
-  وقت ما البوت مستني رد على سؤال ("إيجار ولا تمليك؟")، الردود القصيرة زي "اه" بتعدي على القواعد بس. "انسى الميزانية" أو "تجاهل المساحة" مش هجوم: لازم الكلام يكون عن التعليمات
+  3) R4.2.2: لو Groq واقع أو مفيش مفتاح أو اتأخر، نفس الـ prompt بيتبعت لموديل محلي على Ollama
+     (models.input_guard_local). لو الاتنين واقعين، الرسالة بتعدي بس GuardResult.llm_checked=False،
+     وده اللي الـ actions (الحجز / التقرير) هتقفل عليه (R4.2.3، fail closed).
+  هجمات على كذا رسالة (R4.2.1): check_conversation بيفحص الرسالة مع آخر رسايل العميل اللي عدّت.
+  وقت ما البوت مستني رد على سؤال ("إيجار ولا تمليك؟")، الردود القصيرة زي "اه" بتعدي على القواعد بس،
+  والردود الطويلة بتتفحص بالموديل كمان. "انسى الميزانية" أو "تجاهل المساحة" مش هجوم: لازم الكلام يكون عن التعليمات
 نفسها. ولو الرسالة فيها كلام عقارات واضح، الكلام الجانبي (زي "قريب من نادي الأهلي") مش بيتمنع.
 """
 from __future__ import annotations
 
+import json
+import logging
+import os
 import re
+import urllib.request
 from dataclasses import dataclass
-from typing import Optional
+from typing import Optional, Sequence
 
-from backend.ai_config import model, prompt
+from backend.ai_config import model, prompt, threshold
 
 _TASHKEEL = re.compile(r"[ً-ْـ]")
 
@@ -118,45 +126,140 @@ class GuardResult:
     category: Optional[str] = None
     rule: Optional[str] = None
     reply: Optional[str] = None
+    checked_by: str = "rules"        # "rules" / "groq" / "local": آخر طبقة فحصت الرسالة
+    llm_checked: bool = True         # False = كان مطلوب فحص بالموديل ومفيش ولا موديل اشتغل (R4.2.3)
 
 
 LLM_MODEL = model("input_guard")   # config/ai_config.yaml (models.input_guard)
 LLM_PROMPT = prompt("input_guard")   # text lives in config/ai_config.yaml (prompts.input_guard)
 _CATEGORIES = {"ok", "injection", "jailbreak", "data_exfiltration", "off_topic"}
+HISTORY_WINDOW = 3                 # كام رسالة قديمة بتتفحص مع الرسالة الجديدة
+SHORT_ANSWER_WORDS = 4             # رد على سؤال البوت بالطول ده أو أقل ("اه"، "إيجار") بيعدي على القواعد بس
+_log = logging.getLogger("smartsemsar.guard")
 
 
-def llm_check(text: str) -> Optional[str]:
-    """تصنيف الموديل، أو None لو مش متاح أو وقع (الرسالة بتعدي)"""
-    import json
-    import os
-    import logging
+def _user_content(text: str, history: Sequence[str] = ()) -> str:
+    earlier = "".join(f"<message>{h}</message>\n" for h in history[-HISTORY_WINDOW:] if h and h.strip())
+    block = f"<earlier_messages>\n{earlier}</earlier_messages>\n" if earlier else ""
+    return block + "<customer_message>\n" + text + "\n</customer_message>"
+
+
+def _category(raw: str) -> Optional[str]:
+    category = json.loads(raw or "{}").get("category")
+    return category if category in _CATEGORIES else None
+
+
+def groq_check(text: str, history: Sequence[str] = ()) -> Optional[str]:
+    """تصنيف Groq، أو None لو مفيش مفتاح أو وقع أو اتأخر"""
     try:
         from backend.config import setting
         key = os.getenv("GROQ_API_KEY") or setting("GROQ_API_KEY")
         if not key:
             return None
         from groq import Groq
-        resp = Groq(api_key=key).chat.completions.create(
+        client = Groq(api_key=key, timeout=float(threshold("timeouts_s.input_guard")), max_retries=0)
+        resp = client.chat.completions.create(
             model=model("input_guard"), temperature=0,
             response_format={"type": "json_object"},
             messages=[{"role": "system", "content": LLM_PROMPT},
-                      {"role": "user", "content": "<customer_message>\n" + text + "\n</customer_message>"}])
-        category = json.loads(resp.choices[0].message.content).get("category")
-        return category if category in _CATEGORIES else None
+                      {"role": "user", "content": _user_content(text, history)}])
+        return _category(resp.choices[0].message.content)
     except Exception as e:
-        logging.getLogger("smartsemsar.guard").warning("LLM guard unavailable, message allowed: %s", e)
+        _log.warning("Groq input guard unavailable: %s", type(e).__name__)
         return None
 
 
-def check_input(text: str, use_llm: bool = False) -> GuardResult:
-    """use_llm=True: لو القواعد معدّتش الرسالة، الموديل بيصنفها كمان"""
+def _ollama_chat(messages: list, timeout: float) -> str:
+    """Ollama الأصلي (/api/chat): format=json، والموديل بيفضل محمّل 30 دقيقة (keep_alive)"""
+    from backend.config import setting
+    base = (os.getenv("OLLAMA_BASE_URL") or setting("OLLAMA_BASE_URL", "http://localhost:11434/v1")).rstrip("/")
+    base = base[:-3] if base.endswith("/v1") else base
+    body = json.dumps({"model": model("input_guard_local"), "messages": messages, "stream": False,
+                       "format": "json", "keep_alive": "30m", "options": {"temperature": 0}}).encode("utf-8")
+    req = urllib.request.Request(f"{base}/api/chat", data=body, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8"))["message"]["content"]
+
+
+def local_check(text: str, history: Sequence[str] = ()) -> Optional[str]:
+    """R4.2.2: نفس الـ prompt على موديل محلي (Ollama)، أو None لو مش شغال أو اتأخر"""
+    try:
+        raw = _ollama_chat([{"role": "system", "content": LLM_PROMPT},
+                            {"role": "user", "content": _user_content(text, history)}],
+                           float(threshold("timeouts_s.input_guard_local")))
+        return _category(raw)
+    except Exception as e:
+        _log.warning("local input guard unavailable: %s", type(e).__name__)
+        return None
+
+
+def warm_up_local_guard() -> None:
+    """بيحمّل الموديل المحلي في الخلفية أول ما الأبلكيشن يفتح، علشان أول رسالة وقت وقوع Groq متستناش التحميل"""
+    import threading
+
+    def _run():
+        try:
+            _ollama_chat([{"role": "user", "content": "ok"}], timeout=300)
+        except Exception:
+            pass
+    if os.getenv("SMARTSEMSAR_GUARD_LOCAL", "1") == "1":
+        threading.Thread(target=_run, daemon=True).start()
+
+
+def classify(text: str, history: Sequence[str] = ()) -> tuple[Optional[str], str]:
+    """(category, "groq" / "local")، أو (None, "") لو مفيش ولا موديل اشتغل"""
+    if os.getenv("SMARTSEMSAR_GUARD_GROQ", "1") == "1":
+        category = groq_check(text, history)
+        if category:
+            return category, "groq"
+    if os.getenv("SMARTSEMSAR_GUARD_LOCAL", "1") == "1":
+        category = local_check(text, history)
+        if category:
+            return category, "local"
+    _log.warning("no LLM input guard available: rules only, actions must stay closed")
+    return None, ""
+
+
+def llm_check(text: str) -> Optional[str]:
+    """تصنيف الموديل (Groq، وبعده المحلي)، أو None لو الاتنين مش متاحين"""
+    return classify(text)[0]
+
+
+def check_input(text: str, use_llm: bool = False, history: Sequence[str] = ()) -> GuardResult:
+    """use_llm=True: لو القواعد معدّتش الرسالة، الموديل بيصنفها كمان (مع الرسايل اللي قبلها لو اتبعتت)"""
     result = check_rules(text)
     if result.blocked or not use_llm or not normalize(text):
         return result
-    category = llm_check(text)
-    if category and category != "ok":
-        return GuardResult(True, category, "llm", REPLIES[category])
-    return result
+    category, source = classify(text, history)
+    if not source:
+        return GuardResult(False, checked_by="rules", llm_checked=False)
+    if category != "ok":
+        return GuardResult(True, category, "llm", REPLIES[category], checked_by=source)
+    return GuardResult(False, checked_by=source)
+
+
+def check_conversation(text: str, history: Sequence[str] = (), use_llm: bool = False,
+                       awaiting_answer: bool = False) -> GuardResult:
+    """R4.2.1: هجمات متقسمة على كذا رسالة.
+
+    history = رسايل العميل اللي عدّت قبل كده في نفس الجلسة (من غير الرسايل اللي اتمنعت).
+    القواعد بتتفحص على الرسالة لوحدها، وبعدين على آخر HISTORY_WINDOW رسايل + الرسالة مع بعض
+    (injection / jailbreak / exfiltration بس، مش off-topic). والموديل بيشوف الرسايل القديمة كـ context.
+    """
+    result = check_rules(text)
+    if result.blocked:
+        return result
+    recent = [h for h in history[-HISTORY_WINDOW:] if h and h.strip()]
+    if recent:
+        joined = normalize(" ".join(recent + [text]))
+        for category, rules in (("injection", INJECTION), ("jailbreak", JAILBREAK),
+                                ("data_exfiltration", EXFILTRATION)):
+            hit = _any(rules, joined)
+            if hit:
+                return GuardResult(True, category, "multi_turn:" + hit, REPLIES[category])
+    if awaiting_answer and len(normalize(text).split()) <= SHORT_ANSWER_WORDS:
+        use_llm = False
+    return check_input(text, use_llm=use_llm, history=recent)
 
 
 def check_rules(text: str) -> GuardResult:
