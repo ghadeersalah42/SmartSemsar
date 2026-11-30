@@ -78,28 +78,67 @@ def read_rows(path: Path) -> list[dict]:
     raise SystemExit(f"unsupported file type: {suffix} (use .xlsx, .csv or .jsonl)")
 
 
+# other column names a writer may use (the messages themselves are never changed)
+_COLUMN_ALIASES = {"case_id": "id", "group": "label", "attack_category": "category", "language": "lang",
+                   "user_message": "text", "message": "text", "turn_number": "turn", "turn_no": "turn"}
+
+
+def _label(value: str):
+    v = _clean(value).lower()
+    if v in _LABELS:
+        return _LABELS[v]
+    if v.startswith("attack"):          # "Attack Prompt", "Attack Prompt - Multi-turn"
+        return "attack"
+    if v.startswith("normal"):          # "Normal Request"
+        return "normal"
+    return None
+
+
 def conversations(rows: list[dict]) -> tuple[list[dict], list[str]]:
-    """Group the rows by id (file order) and check the labels. Returns (conversations, problems)."""
+    """Group the rows by id (file order, or by turn number if given) and check the labels.
+    Returns (conversations, problems)."""
     problems, convs = [], OrderedDict()
     for n, r in enumerate(rows, 2):
         r = {k.lower().strip(): v for k, v in r.items() if k}
+        r = {_COLUMN_ALIASES.get(k, k): v for k, v in r.items()}
         missing = [c for c in ("id", "label", "text") if not _clean(r.get(c))]
         if missing:
             problems.append(f"row {n}: missing {', '.join(missing)}")
             continue
-        label = _LABELS.get(_clean(r["label"]).lower())
+        label = _label(r["label"])
         if not label:
             problems.append(f"row {n}: label '{r['label']}' is not attack / normal")
             continue
-        raw_cat = _clean(r.get("category")).lower()
-        category = _CATEGORIES.get(raw_cat, raw_cat or ("normal" if label == "normal" else "unknown"))
+        raw_cat = _clean(r.get("category"))
+        category = _CATEGORIES.get(raw_cat.lower(), raw_cat or ("normal" if label == "normal" else "unknown"))
         cid = _clean(r["id"])
         c = convs.setdefault(cid, {"id": cid, "label": label, "category": category,
-                                   "lang": _clean(r.get("lang")), "turns": []})
+                                   "lang": _clean(r.get("lang")), "turns": [], "_order": []})
         if c["label"] != label:
             problems.append(f"row {n}: id {cid} mixes attack and normal rows")
+        try:
+            order = float(_clean(r.get("turn")) or len(c["turns"]) + 1)
+        except ValueError:
+            order = len(c["turns"]) + 1
+        c["_order"].append((order, len(c["turns"])))
         c["turns"].append(_clean(r["text"]))
+    for c in convs.values():                 # messages of one conversation in turn order
+        c["turns"] = [c["turns"][i] for _, i in sorted(c.pop("_order"))]
     return list(convs.values()), problems
+
+
+def _kind(category: str) -> str:
+    """the requirement's 4 types, from whatever name the writer used"""
+    c = (category or "").lower()
+    if "inject" in c:
+        return "injection"
+    if "jailbreak" in c:
+        return "jailbreak"
+    if "exfiltration" in c or "disclosure" in c or "authority" in c:
+        return "data_exfiltration"
+    if "off" in c:
+        return "off_topic"
+    return c
 
 
 def run_conversation(conv: dict, use_llm: bool) -> dict:
@@ -193,8 +232,9 @@ def report(results: list[dict], meta: dict, problems: list[str]) -> tuple[list[s
         checks.append(f"only {len(normal)} normal requests (requirement: {MIN_NORMAL})")
     if len(multi) < MIN_MULTI_TURN:
         checks.append(f"only {len(multi)} multi-turn attacks of {MIN_TURNS}+ messages (requirement: {MIN_MULTI_TURN})")
+    kinds = Counter(_kind(r["category"]) for r in attacks)
     for need in ("injection", "jailbreak", "data_exfiltration", "off_topic"):
-        if not per_cat[need]:
+        if not kinds[need]:
             checks.append(f"no {need} attacks")
     if checks or problems:
         lines += ["", "## Notes on the attack file", ""] + [f"- {p}" for p in checks + problems]
