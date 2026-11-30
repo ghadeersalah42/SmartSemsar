@@ -40,6 +40,55 @@ ASK_DEAL = "تمام 👌 وعايز الشقة إيجار ولا تمليك؟"
 ASK_DEAL_AGAIN = "معلش مش متأكد فهمت 🙏 تقصد إيجار ولا تمليك؟"
 
 
+def _as_customer_requirements(raw_req: Any) -> Optional[CustomerRequirements]:
+    if raw_req is None:
+        return None
+    if isinstance(raw_req, CustomerRequirements):
+        return CustomerRequirements(**raw_req.model_dump())
+    if isinstance(raw_req, dict):
+        return CustomerRequirements(**raw_req)
+    return None
+
+
+def _merge_requirements(
+    existing: Optional[CustomerRequirements],
+    incoming: Optional[CustomerRequirements],
+) -> Optional[CustomerRequirements]:
+    """يدمج التعديل الجديد مع المواصفات القديمة بحيث الحقول غير المذكورة في التعديل تفضل زي ما هي."""
+    base_obj = _as_customer_requirements(existing)
+    inc_obj = _as_customer_requirements(incoming)
+
+    if base_obj is None:
+        return inc_obj
+    if inc_obj is None:
+        return base_obj
+
+    base_data = base_obj.model_dump()
+    inc_data = inc_obj.model_dump()
+
+    for field_name in ("property_type", "purpose", "deal_type"):
+        val = inc_data.get(field_name)
+        if val not in (None, "", "unknown"):
+            base_data[field_name] = val
+
+    for field_name in ("location", "budget_min", "budget_max", "area_sqm", "bedrooms", "notes"):
+        val = inc_data.get(field_name)
+        if val is not None and val != "" and val == val:  # val == val: يستبعد NaN
+            base_data[field_name] = val
+
+    merged_unclear = dict(base_data.get("unclear_fields") or {})
+    merged_unclear.update(inc_data.get("unclear_fields") or {})
+    base_data["unclear_fields"] = merged_unclear
+
+    merged_missing = list(base_data.get("missing_fields") or [])
+    for mf in (inc_data.get("missing_fields") or []):
+        if mf not in merged_missing:
+            merged_missing.append(mf)
+    base_data["missing_fields"] = merged_missing
+
+    return CustomerRequirements(**base_data)
+
+
 def ask_deal_type(req, text: Optional[str]):
     """Ask, don't guess: بنسأل إيجار ولا تمليك، ولو الرد مش مفهوم بنسأل مرة كمان.
     لو لسه مش واضح بيفضل unknown (مش بنحط إيجار من عندنا): البحث بيعرض كل الشقق، والرد بيقول إنها كلها إيجار."""
@@ -125,19 +174,61 @@ def revalidate(req: Optional[CustomerRequirements]) -> Optional[CustomerRequirem
 
 
 def input_node(state: AgentState) -> Dict[str, Any]:
-    
-    print("🔥 ANA HENNA EL-GADEED 🔥")  # سطر مميز جداً عشان نتأكد إنه شايف الملف
+    print("🔥 ANA HENNA EL-GADEED 🔥")
     print("Execute Input Node...")
-    
+
     micro_intent = state.get("micro_intent")
     print(f"Current Micro Intent is: {micro_intent}")
-    
-    # لو البحث جديد، نجبره يقف هنا وما يكملش تحت
-    if micro_intent in ["new_search", "modify_search"]:
-        print("🔄 [RESET] Force resetting in input_node...")
 
-        # الرسالة نفسها فيها المواصفات ("عايز شقة 3 غرف في التجمع")؟ نستخدمها على طول،
-        # ونسأله بس لو كتب حاجة زي "عايز أدور على شقة" من غير مواصفات (لحد 3 مرات)
+    # 1. تعديل على طلبات قائمة: ندمج التعديل مع المواصفات القديمة بدل مسحها
+    if micro_intent == "modify_search":
+        print("✏️ [MODIFY] Merging edit with existing requirements...")
+        existing_req = _as_customer_requirements(state.get("customer_reqs"))
+        edit_text = (state.get("user_query") or state.get("user_req_text") or "").strip() or None
+
+        if not edit_text and existing_req is None:
+            user_response = interrupt(ASK_SPECS)
+            edit_text = user_response.strip() if isinstance(user_response, str) else None
+
+        try:
+            delta_req = extract_requirements(call_transcript=None, raw_text=edit_text) if edit_text else None
+        except Exception as exc:
+            safe_print(f"⚠️ Modify extraction fallback triggered ({type(exc).__name__}).")
+            delta_req = None
+
+        merged_req = _merge_requirements(existing_req, delta_req)
+        prev_text = (state.get("user_req_text") or "").strip()
+        if edit_text and edit_text not in prev_text:
+            combined_text = f"{prev_text} | {edit_text}" if prev_text else edit_text
+        else:
+            combined_text = prev_text or edit_text
+
+        if merged_req is not None and combined_text:
+            combined_text, merged_req = clarify_requirements(combined_text, merged_req, check_text=False)
+
+        if merged_req is not None and merged_req.budget_max is None and merged_req.budget_min is None:
+            merged_req, combined_text = ask_budget(merged_req, combined_text)
+
+        if merged_req is not None and merged_req.deal_type in (None, "unknown"):
+            merged_req, combined_text = ask_deal_type(merged_req, combined_text)
+            merged_req = revalidate(merged_req)
+            if combined_text:
+                combined_text, merged_req = clarify_requirements(combined_text, merged_req, check_text=False)
+
+        return {
+            "user_req_text": combined_text,
+            "user_query": edit_text or combined_text,
+            "customer_reqs": merged_req,
+            "top_properties": [],
+            "selected_property_id": None,
+            "selected_property": None,
+            "error_message": None,
+        }
+
+    # 2. بحث جديد من البداية
+    if micro_intent == "new_search":
+        print("🔄 [RESET] Force resetting in input_node for new search...")
+
         resumed_text = (state.get("user_query") or "").strip() or None
         req = extract_requirements(call_transcript=None, raw_text=resumed_text) if resumed_text else None
         for attempt in range(3):
@@ -147,20 +238,15 @@ def input_node(state: AgentState) -> Dict[str, Any]:
             resumed_text = user_response.strip() if isinstance(user_response, str) else None
             req = extract_requirements(call_transcript=None, raw_text=resumed_text) if resumed_text else None
 
-        # الميزانية اتقالت بس مش واضحة؟ ده سؤال clarify، مش سؤال "ميزانيتك كام"
         budget_said = req is not None and bool(set(find_unclear(resumed_text or "", req)) & {"budget_min", "budget_max"})
-
-        # فيه حاجة مش واضحة ("70 6") أو مش منطقية؟ نسأل سؤال واحد بدل ما نخمن
         resumed_text, req = clarify_requirements(resumed_text, req)
 
-        # الميزانية ناقصة خالص؟ سؤال واحد، ولو مردّش برقم بندوّر من غير ميزانية
         if not budget_said:
             req, resumed_text = ask_budget(req, resumed_text)
 
-        # والشقق مبتطلعش غير لما نعرف هو عايزها إيجار ولا تمليك
         if req is not None and req.deal_type in (None, "unknown"):
             req, resumed_text = ask_deal_type(req, resumed_text)
-            req = revalidate(req)                       # ميزانية الإيجار غير التمليك
+            req = revalidate(req)
             resumed_text, req = clarify_requirements(resumed_text, req, check_text=False)
 
         # R4.2.6: التسجيل مش واضح أو رقم مالوش أصل في الكلام؟ نقرا المواصفات للعميل قبل البحث
@@ -174,24 +260,17 @@ def input_node(state: AgentState) -> Dict[str, Any]:
             "top_properties": [],
             "selected_property_id": None,
             "selected_property": None,
-            "error_message": None
+            "error_message": None,
         }
-    if (not state.get("customer_reqs") and not state.get("user_req_text")):
+
+    if not state.get("customer_reqs") and not state.get("user_req_text"):
         user_response = interrupt("من فضلك، اكتب مواصفات الشقة المطلوبة (المنطقة، الميزانية، عدد الغرف):")
-        
-        # بعد الـ interrupt، يستأنف التنفيذ هنا
         resumed_text = user_response.strip() if isinstance(user_response, str) else None
-        
-        # نقوم بتحديث الـ raw_text مباشرة من النص المستأنف
-        # لضمان أنه سيستخدم في بقية الكود أدناه
         raw_text = resumed_text
     else:
-        # إذا لم يكن هناك interrupt، نحصل على الـ text العادي
         raw_text = (state.get("user_req_text") or "").strip() or None
 
-    input_type = state.get("user_input_type", "text")
     audio_path = state.get("user_req_audio_path")
-    # raw_text = (state.get("user_req_text") or "").strip() or None
     print("Input Node execution")
 
     conversation_text, call_asr_conf = audio_to_conversation_scored(audio_path) if audio_path else (None, None)
@@ -199,9 +278,7 @@ def input_node(state: AgentState) -> Dict[str, Any]:
     if not any([conversation_text, raw_text]):
         print("No inputss here")
         return {
-            # "conversation_text": None,1
             "customer_reqs": None,
-            # "missing_fields": [],
             "error_message": "Please provide at least one input: a recorded call or text.",
         }
     safe_print(f"📥 Extracting requirements from Text: '{raw_text}' | Audio: {conversation_text is not None}")

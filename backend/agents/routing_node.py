@@ -25,6 +25,18 @@ from backend.ai_config import model, prompt
 PROJECT_ROOT = Path(__file__).resolve().parents[2]      # SmartSemsar/ (فيه .env)، مش backend/agents
 load_dotenv(PROJECT_ROOT / ".env")
 
+EDIT_MARKERS = (
+    "خلي", "غير", "عدل", "قلل", "زود", "بدل", "بلاش", "مش عايز",
+    "الميزانية بقت", "ارخص", "أرخص", "اغلى", "أغلى", "اكبر", "أكبر",
+    "اصغر", "أصغر", "khali", "ghayar", "zawed", "ar5as",
+)
+
+
+def _has_edit_phrasing(text: str) -> bool:
+    t = (text or "").strip().lower()
+    return any(m in t for m in EDIT_MARKERS)
+
+
 class MacroIntentClassifier(BaseModel):
     macro_intent: str = Field(
         description=(
@@ -74,31 +86,25 @@ def supervisor_router_node(state: AgentState) -> dict:
     user_query = state.get("user_query") or ""
     current_state = state.get("current_stage") or ""
     macro_intent = state.get("macro_intent") or ""
-    
-    if (current_state=="property_results_displayed") and (macro_intent=="general_browse"):
-        return {
-        "macro_intent": "direct_sketch_staging",
-        "micro_intent": "",
-        # "agent_response": result.suggested_reply,
-    }
-
-    if current_state=="property_results_displayed":
-        return {
-        "macro_intent": "search_by_reqs",
-        "micro_intent": "",
-        # "agent_response": result.suggested_reply,
-    }
-
-    
-        
-        
     has_sketch = bool(state.get("uploaded_sketch_path"))
+
+    if current_state == "property_results_displayed":
+        if macro_intent == "general_browse" and has_sketch:
+            return {
+                "macro_intent": "direct_sketch_staging",
+                "micro_intent": "",
+            }
+        return {
+            "macro_intent": "search_by_reqs",
+            "micro_intent": "",
+        }
+
     if not user_query:
         print("📌 Initial load: Fetching default properties catalog.")
         return {
             "macro_intent": "general_browse"
         }
-    
+
     formatted_prompt = ORCHESTRATOR_PROMPT.format(
         query=user_query,
         has_sketch=has_sketch
@@ -138,7 +144,8 @@ def supervisor_router_node(state: AgentState) -> dict:
         "agent_response": reply,
         "quick_actions": DEFAULT_QUICK_ACTIONS,
     }
-    if macro == "search_by_reqs":
+    # لو الكلام فيه صيغة تعديل، نسيب micro_intent فاضي عشان detect_micro_intent يطلّع modify_search
+    if macro == "search_by_reqs" and not _has_edit_phrasing(user_query):
         updates["micro_intent"] = "new_search"
     return updates
 
@@ -157,31 +164,3 @@ def routing_node(state: AgentState) -> dict:
 
     # status == "ready" -> hand off to furniture placement
     return {"next_step": "furniture"}
-
-
-
-
-
-
-
-
-    # current_stage = state.get("current_stage")
-    
-
-    # if state.get("selected_property_id") or state.get("micro_intent") == "select_property":
-    #     print("📌 Direct button click: Jumping straight to property selection & 3D staging.")
-    #     return {
-    #         "macro_intent": "select_property",
-    #         "micro_intent": "select_property"
-    #     }
-    
-    
-
-    # if current_stage == "property_results_displayed" and not has_sketch:
-    #     print("📌 [Supervisor] User is replying to displayed properties -> Routing directly to Micro Intent.")
-    #     return {
-    #         "macro_intent": "search_by_reqs"
-    #     }
-    
-    
-

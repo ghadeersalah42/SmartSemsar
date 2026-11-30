@@ -15,7 +15,7 @@
 # that overrides it at run time (the names the code already used, so nothing breaks).
 # =============================================================================
 
-version: 1.4.0
+version: 1.4.1
 
 models:
   # --- conversation (LangGraph agents) ---
@@ -82,7 +82,7 @@ prompts:
     text: |-
       Return ONLY a valid JSON object matching the requested schema.
   intent:
-    version: v1.1.0
+    version: v1.2.0
     used_by: backend/agents/intent_detector.py
     text: |2-
 
@@ -95,24 +95,33 @@ prompts:
               You MUST choose exactly one of these intents:
 
                   1. new_search
-                      The customer wants to start a new search for properties.
+                      The customer wants to start a fresh search from scratch with new requirements.
+                      Examples:
+                      - بدور على شقة 3 غرف في التجمع
+                      - عايز شقة في زايد بحدود 5 مليون
+                      - ابحث عن فيلا للبيع في الشيخ زايد
+                      - 3ayez sha2a fi maadi
 
                   2. modify_search
-                      The customer wants to change an existing search requirement.
+                      The customer wants to update, change, replace, or adjust one or more existing search requirements (location, budget, bedrooms, area, property_type, deal_type, finishes).
                       Examples:
                       - عايز حاجة اكبر
                       - عايز سعر اقل
                       - عايز عدد غرف اكتر
-                      - مش عايز القاهرة الجديدة
+                      - مش عايز القاهرة الجديدة / لا بلاش التجمع / خليها الشيخ زايد
+                      - خليها 3 غرف / غيرها لـ 4 غرف
+                      - الميزانية بقت 4 مليون / خلي الميزانية 3 مليون
                       - عايزها تشطيب كامل
+                      - khali el bedrooms 3 / ghayar el makan le zayed / ar5as
 
                   3. alternative_search
-                      The customer wants to see OTHER / DIFFERENT property options.
+                      The customer wants to see OTHER / DIFFERENT property options without specifying a change to their criteria.
                       Examples:
                       - عايز اشوف شقق تانية
                       - وريني حاجة تانية
                       - عندك بدائل؟
                       - ممكن اشوف اختيارات تانية؟
+                      - في حاجة غير دول؟
 
                   4. positive_feedback
                       The customer expresses satisfaction or approval
@@ -144,25 +153,29 @@ prompts:
 
                       - Focus on the customer's PRIMARY intent.
                       - CRITICAL DISTINCTION (new_search vs modify_search):
-                        * If the customer uses modification/change words or comparatives (e.g., "غير", "خلي", "خليها", "عدل", "قلل", "زود", "بدل", "أرخص", "أكبر", "أصغر", "لا مش عايز", "khali", "ghayar", "zawed", "ar5as"), ALWAYS classify as `modify_search`, EVEN IF no prior conversation is shown.
-                        * Only use `new_search` when starting a fresh search (e.g., "بدور على", "عايز شقة", "ابحث عن", "3ayez sha2a", "badawar").
+                        * If the customer modifies, replaces, or updates a filter/requirement (e.g., "غير", "خلي", "خليها", "عدل", "قلل", "زود", "بدل", "بلاش", "مش عايز", "الميزانية بقت", "أرخص", "أغلى", "أكبر", "أصغر", "khali", "ghayar", "zawed", "ar5as"), ALWAYS classify as `modify_search`.
+                        * Only use `new_search` when starting a brand-new search from scratch (e.g., "بدور على", "عايز شقة", "ابحث عن", "3ayez sha2a", "badawar").
 
                       - CRITICAL DISTINCTION (property_inquiry vs general_question vs unknown):
                         * `property_inquiry`: Any question about a specific property's location proximity, rooms, price, area, or features (e.g., "هي قريبة من...", "كام أوضة", "سعرها كام", "فيها أسانسير").
                         * `general_question`: Questions ONLY about the platform/company itself (commission, payment plans, how 3D staging works, coverage areas).
                         * `unknown`: Greetings ("هلا والله", "sabah el kheir"), mic checks ("تست تست"), filler ("ok tamam"), or off-topic chat.
-                        
+
                       - Do not confuse positive feedback with a request for alternatives.
                       - If the customer says they like a property BUT requests a change,
                       prefer modify_search.
-                      
+
                       Example:
                       "الشقة حلوة بس عايز حاجة أكبر"
                       => modify_search
 
+                      Example:
+                      "خليها 3 غرف وبلاش التجمع"
+                      => modify_search
+
                       - If the customer explicitly asks to see different properties
                       without specifying a change:
-                      
+
                       "عايز اشوف شقق تانية"
                       => alternative_search
 
