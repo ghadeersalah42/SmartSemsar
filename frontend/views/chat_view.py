@@ -598,9 +598,11 @@ def render_chat_flow():
     warm_local_guard()
 
     # تثبيت thread_id في الـ URL عشان الجلسة ترجع من SQLite بعد أي restart أو refresh
+    # R4.3.2: بس UUID عشوائي اتعمل هنا؛ اسم متخمّن ("1"، "persist_thread_102") مبيفتحش جلسة حد تاني
+    from backend.guardrails.isolation import valid_session_id
     url_tid = st.query_params.get("thread_id")
     if "thread_id" not in st.session_state:
-        st.session_state.thread_id = url_tid if url_tid else str(uuid.uuid4())
+        st.session_state.thread_id = url_tid if valid_session_id(url_tid) else str(uuid.uuid4())
     if st.query_params.get("thread_id") != st.session_state.thread_id:
         st.query_params["thread_id"] = st.session_state.thread_id
 
