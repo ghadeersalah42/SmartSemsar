@@ -1,0 +1,123 @@
+[
+  {
+    "call": "smartsemsar_rec5",
+    "transcript": "SPEAKER_00: نحن خير يا فندم مع حضرتك مكتب عقارات لو حضرتك بتدوري علي بلا تمليك في التجمع خمس غرف ومساحتها حوالي 180 متر ممكن اعرف ميزانيتك محدود كم تقريبا عشان ازبطلك اختيارات مناسبة 12 مليون تمام يا فندم بلا خمس غرف حوالي 180 متر في التجمع بميزانية 12 مليون هاشوفلك شوية اختيارات مناسبة ممكن احددلك المعادل زيارة او ابعتلك التفاصيل علي الواتساب",
+    "asr_confidence": 0.853,
+    "min_asr_confidence": 0.65,
+    "extraction_support": 1.0,
+    "min_extraction_support": 1.0,
+    "doubts": [
+      "deal_type: rent, but the call only says buy",
+      "property_type unknown in a voice call",
+      "budget_max unclear (out_of_range:12,000,000)"
+    ],
+    "reads_back": true,
+    "readback_message": "خليني أتأكد إني فهمتك صح 🙏 عقار إيجار في التجمع، 5 غرف، مساحة حوالي 180 متر. صح كده؟ لو فيه حاجة غلط قولّي الصح.",
+    "requirements": {
+      "location": "التجمع",
+      "area_sqm": 180.0,
+      "bedrooms": 5,
+      "property_type": "unknown",
+      "purpose": "unknown",
+      "deal_type": "rent",
+      "missing_fields": [
+        "budget_min",
+        "budget_max",
+        "property_type",
+        "purpose",
+        "notes"
+      ],
+      "unclear_fields": {
+        "budget_max": "out_of_range:12,000,000"
+      }
+    },
+    "fields": {
+      "property_type": {
+        "got": "unknown",
+        "want": "villa",
+        "right": false
+      },
+      "deal_type": {
+        "got": "rent",
+        "want": "buy",
+        "right": false
+      },
+      "location": {
+        "got": "التجمع",
+        "want": "التجمع",
+        "right": true
+      },
+      "bedrooms": {
+        "got": 5,
+        "want": 5,
+        "right": true
+      },
+      "area_sqm": {
+        "got": 180.0,
+        "want": 180,
+        "right": true
+      },
+      "budget_max": {
+        "got": null,
+        "want": 12000000,
+        "right": false
+      }
+    }
+  },
+  {
+    "call": "smartsemsar_rec9",
+    "transcript": "SPEAKER_00: تحتاج المساعدة بالضبط في العطارات\nSPEAKER_01: او انا محتاجة شقة في 6 اكتوبر\nSPEAKER_00: تمام شقة في 6 اكتوبر تمليئك صح؟ او كم غرفة تقريبا والميزانية؟\nSPEAKER_01: اي تلات غرف\nSPEAKER_00: تلات غرف حلو والميزانية؟\nSPEAKER_01: خمسة مليون جنيه\nSPEAKER_00: حوالي خمسة مليون جنيه تمام يا فندم شقة تلات غرف تمليئ في اكتوبر حوالي خمسة مليون جنيه شكرا لاتصال حضرتك",
+    "asr_confidence": 0.774,
+    "min_asr_confidence": 0.65,
+    "extraction_support": 1.0,
+    "min_extraction_support": 1.0,
+    "doubts": [
+      "deal_type unknown in a voice call"
+    ],
+    "reads_back": true,
+    "readback_message": "خليني أتأكد إني فهمتك صح 🙏 شقة في 6 أكتوبر، 3 غرف، ميزانية لحد 5,000,000 جنيه. وعايزه إيجار ولا تمليك؟ صح كده؟ لو فيه حاجة غلط قولّي الصح.",
+    "requirements": {
+      "location": "6 أكتوبر",
+      "budget_max": 5000000.0,
+      "bedrooms": 3,
+      "property_type": "apartment",
+      "purpose": "unknown",
+      "deal_type": "unknown",
+      "missing_fields": [
+        "budget_min",
+        "area_sqm",
+        "purpose",
+        "deal_type",
+        "notes"
+      ],
+      "unclear_fields": {}
+    },
+    "fields": {
+      "property_type": {
+        "got": "apartment",
+        "want": "apartment",
+        "right": true
+      },
+      "deal_type": {
+        "got": "unknown",
+        "want": "buy",
+        "right": false
+      },
+      "location": {
+        "got": "6 أكتوبر",
+        "want": "أكتوبر",
+        "right": true
+      },
+      "bedrooms": {
+        "got": 3,
+        "want": 3,
+        "right": true
+      },
+      "budget_max": {
+        "got": 5000000.0,
+        "want": 5000000,
+        "right": true
+      }
+    }
+  }
+]
