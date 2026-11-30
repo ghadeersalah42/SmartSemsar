@@ -113,7 +113,7 @@ def route_micro_intent(state: GraphStateModel) -> str:
     micro_intent = _get_field(state, "micro_intent")
 
     if micro_intent in ["new_search", "modify_search"]:
-        print("new search here")
+        print("new search / modify search here")
         return "input_reqs"
 
     elif micro_intent == "alternative_search":

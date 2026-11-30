@@ -53,7 +53,11 @@ def audio_to_conversation_scored(audio_file):
     turns, _ = run_diarization(wav_path, DEVICE)
     conversation = merge_turns(build_conversation(segments, turns))
 
-    return "\n".join(f"{t['speaker']}: {t['text']}" for t in conversation), asr_confidence(segments)
+    text = "\n".join(f"{t['speaker']}: {t['text']}" for t in conversation)
+    # Sara's correction list for known Whisper mishearings ("بلا"→فيلا, "تمليئك"→تمليك) before extraction
+    from backend.services.asr_corrections import correct_transcript
+    text, _ = correct_transcript(text)
+    return text, asr_confidence(segments)
 
 
 def link_call_to_requirements(audio_file, text_input):

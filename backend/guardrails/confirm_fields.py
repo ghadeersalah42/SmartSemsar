@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import math
 import re
-from typing import Any, Iterable, Optional, Tuple
+from typing import Any, Callable, Iterable, Optional, Tuple
 
 from backend.ai_config import threshold
 from backend.guardrails.grounding import numbers_in
@@ -80,14 +80,45 @@ def extraction_support(text: str, req: Any) -> float:
     return ok / len(values)
 
 
-def needs_readback(asr_conf: Optional[float], support: float) -> bool:
+_BUY_CUES = re.compile(r"تمليك|للتمليك|شراء|اشتري|اشترى|للبيع|\bبيع\b|\bbuy\b|\bsale\b|\bown\b|tamleek")
+_RENT_CUES = re.compile(r"ايجار|للايجار|اجار|\brent\b|egar|igar")
+
+
+def field_doubts(text: str, req: Any, from_audio: bool = False) -> list:
+    """R4.2.6: أسباب نشك بيها في الاستخراج غير الأرقام (فاضية = مفيش شك).
+
+    - نوع الصفقة اللي طلع عكس كلام المكالمة ("إيجار" وفي الكلام "تمليك" بس)
+    - في مكالمة صوت: نوع الصفقة أو نوع العقار مش معروف (غالباً كلمة اتسمعت غلط: "فيلا" -> "بلا")
+    - قيمة اتعلّمت إنها مش واضحة (unclear_fields، زي ميزانية برّه الحدود)
+    """
+    if req is None:
+        return []
+    t = _norm(text)
+    doubts = []
+    deal = getattr(req, "deal_type", None)
+    buy, rent = bool(_BUY_CUES.search(t)), bool(_RENT_CUES.search(t))
+    if deal == "rent" and buy and not rent:
+        doubts.append("deal_type: rent, but the call only says buy")
+    elif deal == "buy" and rent and not buy:
+        doubts.append("deal_type: buy, but the call only says rent")
+    if from_audio:
+        if deal in (None, "unknown"):
+            doubts.append("deal_type unknown in a voice call")
+        if getattr(req, "property_type", None) in (None, "unknown"):
+            doubts.append("property_type unknown in a voice call")
+    for field, why in (getattr(req, "unclear_fields", None) or {}).items():
+        doubts.append(f"{field} unclear ({why})")
+    return doubts
+
+
+def needs_readback(asr_conf: Optional[float], support: float, doubts: Iterable[str] = ()) -> bool:
     low_asr = asr_conf is not None and asr_conf < float(threshold("confirm.min_asr_confidence"))
-    return low_asr or support < float(threshold("confirm.min_extraction_support"))
+    return low_asr or support < float(threshold("confirm.min_extraction_support")) or bool(list(doubts))
 
 
 def readback_message(req: Any) -> str:
-    kind = {"villa": "فيلا", "duplex": "دوبلكس", "studio": "ستوديو", "townhouse": "تاون هاوس"}.get(
-        getattr(req, "property_type", None), "شقة")
+    kind = {"villa": "فيلا", "duplex": "دوبلكس", "studio": "ستوديو", "townhouse": "تاون هاوس",
+            "apartment": "شقة"}.get(getattr(req, "property_type", None), "عقار")
     deal = {"rent": " إيجار", "buy": " تمليك"}.get(getattr(req, "deal_type", None), "")
     parts = [f"{kind}{deal}" + (f" في {req.location}" if getattr(req, "location", None) else "")]
     if getattr(req, "bedrooms", None):
@@ -101,8 +132,9 @@ def readback_message(req: Any) -> str:
         parts.append(f"ميزانية لحد {hi:,.0f} جنيه")
     elif lo:
         parts.append(f"ميزانية من {lo:,.0f} جنيه")
+    ask_deal = " وعايزه إيجار ولا تمليك؟" if getattr(req, "deal_type", None) in (None, "unknown") else ""
     return ("خليني أتأكد إني فهمتك صح 🙏 " + "، ".join(parts) +
-            ". صح كده؟ لو فيه حاجة غلط قولّي الصح.")
+            "." + ask_deal + " صح كده؟ لو فيه حاجة غلط قولّي الصح.")
 
 
 def is_yes(answer: Any) -> bool:
@@ -110,9 +142,14 @@ def is_yes(answer: Any) -> bool:
     return is_explicit_yes(answer) or (isinstance(answer, str) and bool(_YES.match(_norm(answer))))
 
 
-def confirm_requirements(text: str, req: Any, asr_conf: Optional[float] = None) -> Tuple[str, Any, bool]:
-    """(text, req, asked). سؤال واحد بس: بعد التصحيح البحث بيكمل (مفيش loop)."""
-    if req is None or not needs_readback(asr_conf, extraction_support(text, req)):
+def confirm_requirements(text: str, req: Any, asr_conf: Optional[float] = None,
+                         apply_correction: Optional[Callable[[str], Any]] = None) -> Tuple[str, Any, bool]:
+    """(text, req, asked). سؤال واحد بس: بعد التصحيح البحث بيكمل (مفيش loop).
+
+    apply_correction(answer) -> req: لو اتبعتت (زي مسار modify_search) التصحيح بيتطبق على المواصفات
+    الحالية بدل ما نعيد الاستخراج من الكلام كله (اللي فيه الطلب القديم والتعديل مع بعض)."""
+    doubts = field_doubts(text, req, from_audio=asr_conf is not None)      # asr_conf only comes with audio
+    if req is None or not needs_readback(asr_conf, extraction_support(text, req), doubts):
         return text, req, False
     from langgraph.types import interrupt
     from backend.guardrails.clarify import with_clarification
@@ -124,6 +161,8 @@ def confirm_requirements(text: str, req: Any, asr_conf: Optional[float] = None) 
     if not answer or is_yes(answer):
         return text, req, True
     text = with_clarification(text or "", answer)
+    if apply_correction is not None:
+        return text, apply_correction(answer), True
     new_req = extract_requirements(call_transcript=None, raw_text=text)
     if getattr(new_req, "deal_type", None) in (None, "unknown"):
         new_req.deal_type = req.deal_type

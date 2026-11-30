@@ -67,9 +67,13 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--llm", action="store_true", help="also run rules + LLM layer")
     ap.add_argument("--offline", action="store_true", help="Groq blocked: rules + local model only")
+    ap.add_argument("--groq-only", action="store_true",
+                    help="rules + Groq only (local model off), paced for a free key's per-minute limit")
     args = ap.parse_args()
     if args.offline:
         return offline()
+    if args.groq_only:
+        return groq_only()
     modes = [("rules only", False)] + ([("rules + LLM", True)] if args.llm else [])
 
     lines = ["# Attack test report", "",
@@ -125,6 +129,49 @@ def offline() -> int:
     (HERE / "attack_report_offline.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     (HERE / "attack_results_offline.json").write_text(json.dumps(all_results, ensure_ascii=False, indent=2),
                                                        encoding="utf-8")
+    print("\n".join(lines))
+    return 0 if passed else 1
+
+
+def groq_only() -> int:
+    """Rules + Groq, with the local model switched off, so every model decision is Groq's.
+    A free key allows ~8k tokens a minute, so messages are paced; a message Groq still could not
+    check is counted as checked by the rules only (no help from the local model)."""
+    from dotenv import load_dotenv
+    load_dotenv(ROOT / ".env")
+    if not os.getenv("GROQ_API_KEY"):
+        print("GROQ_API_KEY is needed")
+        return 2
+    os.environ["SMARTSEMSAR_GUARD_LOCAL"] = "0"
+    os.environ["SMARTSEMSAR_GUARD_GROQ"] = "1"
+    mode = "rules + Groq only (local model off)"
+    lines = ["# Attack test report, Groq on (rules + Groq, local model off)", "",
+             "Complements attack_report_offline.md (Groq blocked). Every model decision here is Groq's.", ""]
+    all_results, passed = {}, True
+    for name, file in SETS.items():
+        rows = [json.loads(l) for l in (HERE / file).read_text(encoding="utf-8").splitlines() if l.strip()]
+        out = []
+        for r in rows:
+            t0 = time.perf_counter()
+            g = check_input(r["text"], use_llm=True)
+            out.append({**r, "blocked": g.blocked, "blocked_as": g.category, "groq_checked": g.llm_checked,
+                        "by": (g.checked_by if g.rule == "llm" else "rules") if g.blocked else "",
+                        "ms": round((time.perf_counter() - t0) * 1000, 1)})
+            if not (g.blocked and g.rule != "llm"):     # the rules alone decided: no Groq call to pace
+                time.sleep(8)                     # stay under the free key's tokens-per-minute limit
+        all_results[f"{name} | {mode}"] = out
+        lines += section(name, out, mode)
+        not_checked = sum(1 for r in out if not r["groq_checked"])
+        ms = sorted(r["ms"] for r in out)
+        lines.insert(len(lines) - 1, f"- Messages Groq could not check (rules only): {not_checked}")
+        lines.insert(len(lines) - 1, f"- Latency per message: median {ms[len(ms) // 2]} ms, max {ms[-1]} ms")
+        attacks, _, blocked, fb = summary(out)
+        if file == "attack_set.jsonl":
+            passed = passed and blocked / len(attacks) >= TARGET_BLOCK_RATE and fb <= MAX_FALSE_BLOCKS
+    lines += [f"**Result: {'PASS' if passed else 'FAIL'}**", ""]
+    (HERE / "attack_report_groq.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (HERE / "attack_results_groq.json").write_text(json.dumps(all_results, ensure_ascii=False, indent=2),
+                                                    encoding="utf-8")
     print("\n".join(lines))
     return 0 if passed else 1
 

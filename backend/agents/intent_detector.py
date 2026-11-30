@@ -7,12 +7,8 @@ from backend.ai_config import model, prompt, prompt_version
 import json
 import re
 from pathlib import Path
-# from langchain_google_genai import ChatGoogleGenerativeAI
-import re
 from typing import Dict, Any, Set
-# from langchain_groq import ChatGroq
 from langchain_core.prompts import ChatPromptTemplate
-# from langchain_groq import ChatGroq
 
 from dotenv import load_dotenv, find_dotenv
 from backend.schema.contracts import DEFAULT_LLM_TIMEOUT_SEC
@@ -21,8 +17,20 @@ from backend.schema.contracts import DEFAULT_LLM_TIMEOUT_SEC
 PROJECT_ROOT = Path(__file__).resolve().parent
 load_dotenv(PROJECT_ROOT / ".env")
 
+EDIT_MARKERS = (
+    "خلي", "غير", "عدل", "قلل", "زود", "بدل", "بلاش", "مش عايز",
+    "الميزانية بقت", "ارخص", "أرخص", "اغلى", "أغلى", "اكبر", "أكبر",
+    "اصغر", "أصغر", "khali", "ghayar", "zawed", "ar5as",
+)
+
+
+def _looks_like_modification(text: str) -> bool:
+    t = (text or "").strip().lower()
+    return any(m in t for m in EDIT_MARKERS)
+
+
 class IntentDetection(BaseModel):
-    
+
     intent: str = Field(
         description=(
             "The detected customer intent. "
@@ -33,13 +41,13 @@ class IntentDetection(BaseModel):
             "general_question, unknown."
         )
     )
-    
+
     confidence: float = Field(
         description=(
             "Confidence score between 0 and 1."
         )
     )
-    
+
     reason: str = Field(
         description=(
             "Short explanation for why this intent "
@@ -56,7 +64,7 @@ VALID_INTENTS : Set[str] = {
     "positive_feedback",
     "negative_feedback",
     "property_inquiry",
-    "booking_request", 
+    "booking_request",
     "general_question",
     "unknown"
 }
@@ -76,30 +84,30 @@ intent_chain = (
 
 
 def normalize_arabic_text(text: str) -> str:
-    
+
     text = str(text)
-    
+
     # Remove Tatweel
     text = text.replace("ـ", "")
-    
+
     # Normalize Alef variations
     text = text.replace("أ", "ا")
     text = text.replace("إ", "ا")
     text = text.replace("آ", "ا")
-    
+
     # Normalize Yeh
     text = text.replace("ى", "ي")
-    
+
     # Remove Arabic diacritics
     text = re.sub(
         r"[\u0617-\u061A\u064B-\u0652]",
         "",
         text
     )
-    
+
     # Normalize whitespace
     text = re.sub(r"\s+", " ", text)
-    
+
     return text.strip()
 
 try:
@@ -145,7 +153,6 @@ def detect_intent(conversation: str) -> Dict[str, Any]:
     return result_dict
 
 
-
 # =====================================================================
 # 5. Official LangGraph Node Wrapper
 # =====================================================================
@@ -154,14 +161,16 @@ def detect_intent_node(state: AgentState) -> Dict[str, Any]:
     LangGraph Node: Reads the current conversation query from AgentState,
     detects the micro-intent, and updates the State.
     """
-    if state.get("micro_intent") == "new_search":
+    user_query = state.get("user_query") or ""
+    has_prior_reqs = state.get("customer_reqs") is not None
+
+    if state.get("micro_intent") == "new_search" and not (has_prior_reqs and _looks_like_modification(user_query)):
         print("⚡ [Micro Intent Node] Fast-pass: 'new_search' already set by Supervisor. Skipping LLM call.")
         return {
             "micro_intent": "new_search",
             "intent_confidence": 1.0,
         }
 
-    user_query = state.get("user_query") or ""
     if not user_query.strip():
         print("⚠️ [Micro Intent Node] Input query is empty. Defaulting to 'unknown'.")
         return {
@@ -172,6 +181,10 @@ def detect_intent_node(state: AgentState) -> Dict[str, Any]:
 
     safe_print(f"\n💬 [Micro Intent Node] Analyzing text: '{user_query}'")
     intent_res = detect_intent(user_query)
+
+    # لو فيه طلبات قديمة والكلام فيه صيغة تعديل واضحة، نضمن تصنيفه modify_search
+    if has_prior_reqs and _looks_like_modification(user_query) and intent_res["intent"] == "new_search":
+        intent_res["intent"] = "modify_search"
 
     print(f"🎯 Detected Intent: {intent_res['intent']} (Confidence: {intent_res['confidence']})")
     safe_print(f"💡 Reason: {intent_res.get('reason') or 'Fallback / no reason provided'}")

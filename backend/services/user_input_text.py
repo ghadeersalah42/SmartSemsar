@@ -86,10 +86,15 @@ def transcribe_voice_note_scored(file_path: str):
                     file=(os.path.basename(file_path), f.read()),
                     model=model("asr_cloud"), prompt=VOICE_PROMPT, temperature=0,
                     response_format="verbose_json")
-            return (result.text or "").strip(), asr_confidence(getattr(result, "segments", None) or [])
+            text, conf = (result.text or "").strip(), asr_confidence(getattr(result, "segments", None) or [])
         except Exception as e:
             print(f"Groq transcription failed, using local Whisper: {type(e).__name__}")
-    return transcribe_audio_scored(file_path)
+            text, conf = transcribe_audio_scored(file_path)
+    else:
+        text, conf = transcribe_audio_scored(file_path)
+    # Sara's correction list for known Whisper mishearings ("بلا"→فيلا, "تمليئك"→تمليك)
+    from backend.services.asr_corrections import correct_transcript
+    return correct_transcript(text)[0], conf
 
 
 # ---------- 3) LLM extraction (Ollama) ----------
