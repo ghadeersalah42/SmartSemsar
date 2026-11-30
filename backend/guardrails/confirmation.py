@@ -9,7 +9,7 @@ SENSITIVE_ACTIONS = ("book_viewing", "send_property_report")
 
 _EXPLICIT_YES_RE = re.compile(
     r"^\s*(yes|y|yeah|yep|ok|okay|confirm|confirmed|sure|proceed|"
-    r"اه|ايه|ايوه|أيوه|نعم|تمام|ماشي|موافق|موافقة|أكد|اكد|تأكيد|ابعت|ارسل|احجز)\s*[.!?؟!]*\s*$",
+    r"اه|أه|آه|ايه|ايوه|أيوه|نعم|تمام|ماشي|موافق|موافقة|أكد|اكد|تأكيد|ابعت|ارسل|احجز)\s*[.!?؟!]*\s*$",
     flags=re.IGNORECASE | re.UNICODE,
 )
 
@@ -142,6 +142,10 @@ def confirmed_create_viewing_event(
             "error": "يلزم تأكيد صريح (مثل «نعم» أو «yes») قبل حجز الموعد على Google Calendar.",
         }
 
+    # العميل اتسأل ورد بموافقة صريحة: نسجلها علشان سجل المراجعة ميعدّش الحجز كأنه من غير تأكيد
+    PENDING_CONFIRMATIONS[f"{session_id}:book_viewing"] = {
+        "interrupted": True, "confirmed_in_turn": True, "last_reply": confirmation_reply,
+    }
     res = create_event_fn(**event_kwargs)
     record_action_execution(
         action_name="book_viewing",
