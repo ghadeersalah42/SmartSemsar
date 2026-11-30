@@ -310,3 +310,17 @@ def test_technical_service_errors_are_hidden(error):
 def test_arabic_service_errors_are_kept():
     msg = action_reply("telegram_report", {"success": False, "error": "اربط حسابك على تليجرام الأول عشان التقرير يتبعتلك."})
     assert "اربط حسابك" in msg
+
+
+# R4.2.4: a compound the model invents that is not in our data is caught too
+def test_made_up_compound_outside_the_data_is_caught():
+    from backend.guardrails.grounding import ungrounded_in
+    assert ungrounded_in("وفيه وحدة زيها في Palm Hills October.", "عايز شقة في التجمع")
+    assert ungrounded_in("عندنا شقق في ماونتن فيو كمان.", "عايز شقة في التجمع")
+    assert ungrounded_in("في كمبوند Green Valley فيه شقق حلوة.", "عايز شقة")
+
+
+def test_compound_the_client_named_is_kept():
+    from backend.guardrails.grounding import ungrounded_in
+    assert ungrounded_in("عندنا شقق كتير في بالم هيلز.", "عايز شقة في بالم هيلز") == []
+    assert ungrounded_in("الكمبوند ده هادي جدا.", "عايز شقة") == []

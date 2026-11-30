@@ -206,9 +206,23 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", t)
 
 
+# R4.2.4: كمبوندات ومطورين مشهورين في مصر مش في الداتا: الموديل ممكن يألّف واحد منهم ("وفيه زيها في Palm Hills")
+FAMOUS_COMPOUNDS = (
+    "Palm Hills", "بالم هيلز", "Mountain View", "ماونتن فيو", "Madinaty", "مدينتي", "Rehab", "الرحاب",
+    "Mivida", "ميفيدا", "SODIC", "سوديك", "Hyde Park", "هايد بارك", "Uptown Cairo", "أبتاون كايرو",
+    "Allegria", "اليجريا", "Beverly Hills", "بيفرلي هيلز", "Taj City", "تاج سيتي", "Eastown", "ايستاون",
+    "Lake View", "ليك فيو", "Katameya Heights", "القطامية هايتس", "Dreamland", "دريم لاند",
+    "Marassi", "مراسي", "Hacienda", "هاسيندا", "Badya", "بادية", "New Giza", "نيو جيزة", "iCity",
+    "Emaar", "إعمار", "Zed", "Sun Capital", "صن كابيتال", "Galleria Moon Valley", "Cairo Festival City",
+    "Stone Park", "ستون بارك", "Swan Lake", "سوان ليك", "Village Gate", "Il Bosco", "البوسكو",
+)
+# أي اسم إنجليزي بعد كلمة "كمبوند / compound" (اسم مش في الداتا ولا في كلام العميل = متألّف)
+_COMPOUND_NAMED = re.compile(r"(?:كمبوند|كومباوند|كمباوند|compound)\s+((?:[A-Z][\w'&-]*)(?:\s+[A-Z][\w'&-]*){0,3})")
+
+
 def known_compounds() -> List[str]:
-    """أسماء الكمبوندات من الداتا (من غير الشوارع والمناطق العامة زي "Street 213")"""
-    return list(_known_compounds())
+    """أسماء الكمبوندات من الداتا (من غير الشوارع والمناطق العامة زي "Street 213") + المشهورين"""
+    return list(_known_compounds()) + [c for c in FAMOUS_COMPOUNDS if c not in _known_compounds()]
 
 
 def _known_compounds() -> tuple:
@@ -258,6 +272,10 @@ def ungrounded_in(sentence: str, user_text: str = "", records: Iterable[Any] = (
         cn = _norm(c)
         if re.search(rf"(?<!\w){re.escape(cn)}(?!\w)", low) and cn not in own and cn not in said:
             problems.append(f"compound {c}")
+    for m in _COMPOUND_NAMED.finditer(sentence or ""):
+        name = _norm(m.group(1))
+        if name and name not in own and name not in said and not any(name in p for p in problems):
+            problems.append(f"compound {m.group(1)}")
     ok_dates = " ".join([said] + [_norm(d) for d in allowed_dates])
     for d in _dates_in(sentence):
         if d and d not in ok_dates:
