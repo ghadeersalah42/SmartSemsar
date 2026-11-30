@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0",
+  "call_id": "smartsemsar_rec5",
+  "status": "ready",
+  "language": "ar",
+  "annotator": "human_reviewed_whisper_multipass_waveform_aligned",
+  "provenance": "Whisper large-v3 multi-pass draft, then listened to and corrected by a human reviewer (2026-11-24): [Unclear] words filled in and wording fixed; timestamps and speaker roles kept.",
+  "reference_transcript": "صباح الخير يا فندم، مع حضرتك مكتب عقارات، لو حضرتك بتدوري على فيلا تمليك في التجمع، خمس غرف ومساحتها حوالي 180 متر ممكن أعرف ميزانيتك في حدود كام تقريباً عشان أظبطلك اختيارات مناسبة؟ 12 مليون تمام يا فندم، فيلا خمس غرف حوالي 180 متر في التجمع بميزانية 12 مليون هشوفلك شوية اختيارات مناسبة، ممكن أحددلك ميعاد للزيارة أو أبعتلك التفاصيل على الواتساب؟",
+  "segments": [
+    {
+      "start": 0.0,
+      "end": 8.4,
+      "speaker_id": "SPK_2",
+      "role": "broker",
+      "text": "صباح الخير يا فندم، مع حضرتك مكتب عقارات، لو حضرتك بتدوري على فيلا تمليك في التجمع، خمس غرف ومساحتها حوالي 180 متر",
+      "boundary": "silence_edge"
+    },
+    {
+      "start": 8.72,
+      "end": 12.6,
+      "speaker_id": "SPK_2",
+      "role": "broker",
+      "text": "ممكن أعرف ميزانيتك في حدود كام تقريباً عشان أظبطلك اختيارات مناسبة؟",
+      "boundary": "silence_edge"
+    },
+    {
+      "start": 13.08,
+      "end": 13.92,
+      "speaker_id": "SPK_1",
+      "role": "client",
+      "text": "12 مليون",
+      "boundary": "silence_edge",
+      "review_note": "ده الكلام الوحيد اللي العميل قاله في التسجيل"
+    },
+    {
+      "start": 15.41,
+      "end": 20.72,
+      "speaker_id": "SPK_2",
+      "role": "broker",
+      "text": "تمام يا فندم، فيلا خمس غرف حوالي 180 متر في التجمع بميزانية 12 مليون",
+      "boundary": "silence_edge"
+    },
+    {
+      "start": 21.14,
+      "end": 27.99,
+      "speaker_id": "SPK_2",
+      "role": "broker",
+      "text": "هشوفلك شوية اختيارات مناسبة، ممكن أحددلك ميعاد للزيارة أو أبعتلك التفاصيل على الواتساب؟",
+      "boundary": "silence_edge",
+      "review_note": "مفيش رد من العميل لحد آخر الملف"
+    }
+  ]
+}

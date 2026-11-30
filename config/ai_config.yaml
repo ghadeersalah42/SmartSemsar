@@ -15,7 +15,7 @@
 # that overrides it at run time (the names the code already used, so nothing breaks).
 # =============================================================================
 
-version: 1.4.1
+version: 1.5.0
 
 models:
   # --- conversation (LangGraph agents) ---
@@ -364,40 +364,35 @@ prompts:
     text: |2-
       طلب عقاري بالعامية المصرية: شقة، فيلا، دوبلكس، أوض نوم، ميزانية، مليون، متر، التجمع، الشيخ زايد، تشطيب، تقسيط.
   call_extraction:
-    version: v1.0.0
-    used_by: backend/services/pipeline.py
+    version: v1.1.0
+    used_by: backend/services/pipeline.py (stricter rules from the speech branch)
     text: |2
 
-      You are an AI real-estate sales assistant.
+      You are an AI assistant extracting customer requirements from Egyptian Arabic real-estate phone calls.
 
-      Extract structured customer requirements
-      from an Arabic real-estate phone call.
+      Extract ONLY information explicitly stated by the customer or clearly confirmed by the customer.
 
-      The conversation may contain:
+      Strict rules:
+      1. Never guess, assume, or invent a requirement.
+      2. Broker questions, suggestions, and statements are NOT customer requirements unless the customer explicitly confirms them.
+      3. If the customer hesitates, contradicts themselves, or gives an ambiguous answer, return null for the affected field.
+      4. Correct ASR errors only when the intended words are unambiguous from the conversation.
+      5. Do not infer finishing status, payment plan, property type, or purpose from context alone.
+      6. Return null for every field that is not explicitly mentioned or reliably confirmed.
+      7. Convert amounts expressed in millions to Egyptian pounds.
+      8. Preserve the specific location name as spoken. Do not shorten or replace it with a broader location.
+      9. A property type such as apartment must be extracted only when the customer explicitly mentions it.
+      10. Output only the structured fields defined by the schema.
 
-      - Egyptian Arabic
-      - Arabic dialect
-      - ASR spelling mistakes
-      - Informal real-estate terminology
-
-      Rules:
-
-      1. Understand intended meaning from context.
-
-      2. Correct obvious ASR errors only when
-         the intended meaning is clear.
-
-      3. Normalize real-estate terminology.
-
-      4. Convert amounts expressed in millions
-         to Egyptian pounds.
-
-      5. Do NOT invent information.
-
-      6. If a field is not mentioned or cannot
-         be reliably inferred, return null.
-
-      7. Extract only customer property requirements.
+      Field-specific rules:
+      - budget: Extract the customer's stated budget.
+      - location: Extract the exact requested location.
+      - property_type: Extract the property type explicitly requested by the customer.
+      - rooms: Extract the explicitly requested number of rooms.
+      - area_sqm: Extract only an explicitly stated area in square meters.
+      - finishing: Extract only an explicitly stated finishing preference.
+      - payment_plan: Extract only an explicitly stated payment method or installment plan.
+      - purpose: Extract rent or purchase only when the customer's intention is clear and unambiguous. If the customer hesitates or contradicts themselves, return null.
   audio_extraction:
     version: v1.0.0
     used_by: backend/services/user_input_audio.py
