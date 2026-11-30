@@ -197,7 +197,7 @@ def input_node(state: AgentState) -> Dict[str, Any]:
             # "conversation_text": None,1
             "customer_reqs": None,
             # "missing_fields": [],
-            "error": "Please provide at least one input: a recorded call or text.",
+            "error_message": "Please provide at least one input: a recorded call or text.",
         }
     safe_print(f"📥 Extracting requirements from Text: '{raw_text}' | Audio: {conversation_text is not None}")
     req = extract_requirements(call_transcript=conversation_text, raw_text=raw_text)

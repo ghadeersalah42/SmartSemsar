@@ -71,6 +71,28 @@ def _image_part(image_path) -> dict:
     image.save(out, "JPEG", quality=88)
     return {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(out.getvalue()).decode("ascii")}}
 
+def _parse_vision_json(text: str, source_label: str) -> dict:
+    s = str(text or "").strip()
+    if s.startswith("```"):
+        lines = s.splitlines()
+        if lines and lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        s = "\n".join(lines).strip()
+
+    start, end = s.find("{"), s.rfind("}")
+    if start == -1 or end == -1 or end < start:
+        raise VisionError(f"{source_label}'s answer was not JSON: {s[:120]!r}")
+
+    try:
+        data = json.loads(s[start : end + 1])
+    except ValueError as e:
+        raise VisionError(f"{source_label}'s answer was not JSON: {s[:120]!r}") from e
+
+    if not isinstance(data, dict):
+        raise VisionError(f"{source_label}'s answer was not a JSON object.")
+    return data
 
 def _ask_gemini(prompt: str, image_path, api_key: str, model: str, base_url: str, timeout: float) -> dict:
     body = {"contents": [{"parts": [{"text": prompt}, _image_part(image_path)]}],
@@ -105,15 +127,33 @@ def _ask_gemini(prompt: str, image_path, api_key: str, model: str, base_url: str
     except (KeyError, IndexError, TypeError):
         raise VisionError(f"Gemini gave no answer for this photo ({answer.get('promptFeedback', 'no details')}).")
     text = text.strip()
-    if text.startswith("```"):                      # some models still wrap JSON in a code fence
-        text = text.strip("`").removeprefix("json").strip()
     try:
-        data = json.loads(text)
-    except ValueError as e:
-        raise VisionError(f"Gemini's answer was not JSON: {text[:120]!r}") from e
-    if not isinstance(data, dict):
-        raise VisionError("Gemini's answer was not a JSON object.")
-    return data
+        return _parse_vision_json(text, "Gemini")
+    except VisionError as first_err:
+        repair_body = {
+            "contents": [{
+                "parts": [{
+                    "text": (
+                        "Fix the following output into ONE valid JSON object matching the requested schema. "
+                        f"Output JSON only.\nError: {first_err}\nBad output: {text[:1200]}"
+                    )
+                }]
+            }],
+            "generationConfig": {"temperature": 0, "responseMimeType": "application/json"},
+        }
+        repair_req = urllib.request.Request(
+            f"{base_url.rstrip('/')}/models/{model}:generateContent",
+            data=json.dumps(repair_body).encode("utf-8"),
+            method="POST",
+            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+        )
+        try:
+            with urllib.request.urlopen(repair_req, timeout=timeout) as resp:
+                rep_ans = json.loads(resp.read())
+            rep_text = rep_ans["candidates"][0]["content"]["parts"][0]["text"]
+            return _parse_vision_json(rep_text, "Gemini")
+        except Exception as repair_err:
+            raise VisionError(f"{first_err} (repair failed: {mask_secrets(repair_err)[:120]})") from first_err
 
 
 def _ask_groq(prompt: str, image_path, api_key: str, model: str, timeout: float) -> dict:
@@ -130,14 +170,45 @@ def _ask_groq(prompt: str, image_path, api_key: str, model: str, timeout: float)
         with urllib.request.urlopen(request, timeout=timeout) as response:
             answer = json.loads(response.read())
         text = answer["choices"][0]["message"]["content"]
-        data = json.loads(text[text.find("{"):text.rfind("}") + 1])
     except urllib.error.HTTPError as e:
         raise VisionError(f"Groq answered {e.code}: {mask_secrets(e.read().decode('utf-8', 'replace'))[:160]}") from e
     except (urllib.error.URLError, TimeoutError, OSError, KeyError, IndexError, ValueError) as e:
         raise VisionError(f"Groq gave no usable answer ({mask_secrets(e)[:120]}).") from e
-    if not isinstance(data, dict):
-        raise VisionError("Groq's answer was not a JSON object.")
-    return data
+
+    try:
+        return _parse_vision_json(text, "Groq")
+    except VisionError as first_err:
+        repair_body = {
+            "model": model,
+            "temperature": 0,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {
+                    "role": "user",
+                    "content": (
+                        f"Your answer failed JSON parsing ({first_err}). "
+                        f"Fix it into ONE valid JSON object only.\nBad output: {str(text)[:1200]}"
+                    ),
+                }
+            ],
+        }
+        rep_req = urllib.request.Request(
+            GROQ_URL,
+            data=json.dumps(repair_body).encode("utf-8"),
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {api_key}",
+                "User-Agent": "SmartSemsar",
+            },
+        )
+        try:
+            with urllib.request.urlopen(rep_req, timeout=timeout) as resp:
+                rep_ans = json.loads(resp.read())
+            rep_text = rep_ans["choices"][0]["message"]["content"]
+            return _parse_vision_json(rep_text, "Groq")
+        except Exception as repair_err:
+            raise VisionError(f"{first_err} (repair failed: {mask_secrets(repair_err)[:120]})") from first_err
 
 
 def analyze_photo(image_path, catalog: Optional[Catalog] = None, api_key: Optional[str] = None,

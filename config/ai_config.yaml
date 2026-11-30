@@ -15,7 +15,7 @@
 # that overrides it at run time (the names the code already used, so nothing breaks).
 # =============================================================================
 
-version: 1.1.0
+version: 1.2.0
 
 models:
   # --- conversation (LangGraph agents) ---
@@ -66,6 +66,11 @@ thresholds:
     min_passing_accuracy: 0.90
 
 prompts:
+  structured_repair:
+    version: v1.0.0
+    used_by: backend/agents/structured_llm.py (R4.1.2 one repair attempt)
+    text: |-
+      Fix the output into valid JSON matching the schema. JSON only.
   intent:
     version: v1.1.0
     used_by: backend/agents/intent_detector.py

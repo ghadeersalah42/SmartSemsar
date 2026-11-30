@@ -3,6 +3,7 @@
 الرسالة اللي بتطلع للعميل مبنية على نتيجة send_property_report بس: لو الإرسال فشل أو تليجرام
 مش متربط، البوت مبيقولش "اتبعت" (قبل كده كانت بترجع "اتبعت على واتساب" من غير ما تبعت حاجة).
 """
+from backend.guardrails.confirmation import (confirm_sensitive_action,record_action_execution)
 from backend.schema.state import AgentState
 from backend.guardrails.actions import action_reply
 
@@ -20,19 +21,75 @@ def _send_property_report(**kwargs) -> dict:
 
 def telegram_report_node(state: AgentState) -> dict:
     print("\n📱 [Node] Sending property report on Telegram...")
+    session_id = str(state.get("session_id") or "default")
     chat_id = state.get("telegram_chat_id")
     prop = state.get("selected_property")
+
     if not chat_id:
         result = {"success": False, "error": "اربط حسابك على تليجرام الأول عشان التقرير يتبعتلك."}
-    elif prop is None:
+        return {
+            "telegram_report_sent": False,
+            "agent_response": action_reply("telegram_report", result),
+        }
+
+    if prop is None:
         result = {"success": False, "error": "مفيش شقة متختارة لسه."}
-    else:
-        info = prop.model_dump() if hasattr(prop, "model_dump") else dict(prop)
-        info.setdefault("id", info.get("property_id"))
-        try:
-            result = _send_property_report(chat_id=chat_id, property_info=info,
-                                           booking_data=state.get("booking_data"))
-        except Exception as e:
-            result = {"success": False, "error": str(e)}
-    return {"telegram_report_sent": result.get("success") is True,
-            "agent_response": action_reply("telegram_report", result)}
+        return {
+            "telegram_report_sent": False,
+            "agent_response": action_reply("telegram_report", result),
+        }
+
+    info = prop.model_dump() if hasattr(prop, "model_dump") else dict(prop)
+    info.setdefault("id", info.get("property_id"))
+
+    confirmed_map = dict(state.get("confirmed_actions") or {})
+    is_confirmed = confirm_sensitive_action(
+        action_name="send_property_report",
+        session_id=session_id,
+        prompt_message=(
+            f"هل تؤكد إرسال تقرير العقار ({info.get('title', 'المحدد')}) "
+            f"على تليجرام؟ اكتب «نعم» أو «yes» للتأكيد."
+        ),
+        preview={
+            "chat_id": chat_id,
+            "property_id": info.get("id"),
+            "has_booking": bool(state.get("booking_data")),
+        },
+        already_confirmed=bool(confirmed_map.get("send_property_report")),
+    )
+
+    if not is_confirmed:
+        record_action_execution(
+            action_name="send_property_report",
+            session_id=session_id,
+            executed=False,
+            metadata={"reason": "not_confirmed_by_client", "property_id": info.get("id")},
+        )
+        return {
+            "telegram_report_sent": False,
+            "agent_response": "تم إلغاء إرسال التقرير لأنك لم تؤكد العملية بـ «نعم».",
+        }
+
+    try:
+        result = _send_property_report(
+            chat_id=chat_id,
+            property_info=info,
+            booking_data=state.get("booking_data"),
+        )
+    except Exception as e:
+        result = {"success": False, "error": str(e)}
+
+    sent = result.get("success") is True
+    record_action_execution(
+        action_name="send_property_report",
+        session_id=session_id,
+        executed=sent,
+        metadata={"property_id": info.get("id"), "chat_id": chat_id},
+    )
+
+    updated_confirmed = {**confirmed_map, "send_property_report": False}
+    return {
+        "telegram_report_sent": sent,
+        "confirmed_actions": updated_confirmed,
+        "agent_response": action_reply("telegram_report", result),
+    }

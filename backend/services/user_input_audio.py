@@ -365,17 +365,25 @@ def extract_customer_profile(conversation):
     from langchain_core.prompts import ChatPromptTemplate
     from langchain_google_genai import ChatGoogleGenerativeAI
 
-    llm = ChatGoogleGenerativeAI(model=GEMINI_MODEL, google_api_key=GEMINI_API_KEY)
-    structured_llm = llm.with_structured_output(CustomerRequirements)
-
-    prompt = ChatPromptTemplate.from_messages([
-        ("system", SYSTEM_PROMPT),
-        ("human", "Customer conversation:\n\n{conversation}"),
-    ])
-
     text = "\n".join(f"{t['speaker']}: {t['text']}" for t in conversation)
     print(text)
-    return (prompt | structured_llm).invoke({"conversation": text})
+
+    try:
+        llm = ChatGoogleGenerativeAI(model=GEMINI_MODEL, google_api_key=GEMINI_API_KEY)
+        structured_llm = llm.with_structured_output(CustomerRequirements)
+        prompt = ChatPromptTemplate.from_messages([
+            ("system", SYSTEM_PROMPT),
+            ("human", "Customer conversation:\n\n{conversation}"),
+        ])
+        result = (prompt | structured_llm).invoke({"conversation": text})
+        if isinstance(result, CustomerRequirements):
+            return result
+        if isinstance(result, dict):
+            return CustomerRequirements.model_validate(result)
+    except Exception as err:
+        print(f"Customer profile extraction fallback triggered: {err}")
+
+    return CustomerRequirements()
 
 
 # ------------------------------------------------------------------ main

@@ -4,8 +4,16 @@
  "plan_id": "PROP_1063_cubicasa_9623",
  "style": null,
  "preferences": {
+  "style": "unknown",
+  "style_brief": null,
+  "palette": [],
+  "materials": [],
+  "density": "normal",
   "must_have": [],
-  "exclude": []
+  "exclude": [],
+  "dining_seats": null,
+  "notes": null,
+  "missing_fields": []
  },
  "items": [
   {

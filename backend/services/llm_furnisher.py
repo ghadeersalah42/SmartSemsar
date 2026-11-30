@@ -36,8 +36,42 @@ from backend.schema.staging import REPO_ROOT, Catalog, Staging, load_catalog, sa
 from backend.services.furniture_actions import apply_actions, describe_room
 from backend.services.furniture_placer import stage_plan
 from backend.services.staging_validator import validate_staging
+from pydantic import BaseModel, Field
+
 
 MAX_ROUNDS = threshold("furnisher.max_rounds")
+
+class FurniturePlanResponse(BaseModel):
+    rooms: dict[str, list[dict]] = Field(default_factory=dict)
+    summary: Optional[str] = None
+
+
+def _parse_plan_json(raw_text: str) -> dict:
+    s = str(raw_text or "").strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+    start, end = s.find("{"), s.rfind("}")
+    if start == -1 or end == -1 or end < start:
+        raise ValueError("Invalid JSON object in LLM response")
+    data = json.loads(s[start : end + 1])
+    if not isinstance(data, dict):
+        raise ValueError("Top-level JSON must be an object")
+
+    rooms_raw = data.get("rooms")
+    if rooms_raw is None:
+        rooms_raw = {}
+    if not isinstance(rooms_raw, dict):
+        raise ValueError("'rooms' must be a JSON object")
+
+    clean_rooms: dict[str, list[dict]] = {}
+    for room_id, actions in rooms_raw.items():
+        if not isinstance(actions, list):
+            raise ValueError(f"Actions for room '{room_id}' must be a list")
+        clean_rooms[str(room_id)] = [a for a in actions if isinstance(a, dict)]
+
+    summary = data.get("summary")
+    return FurniturePlanResponse(
+        rooms=clean_rooms,
+        summary=str(summary) if summary is not None else None,
+    ).model_dump()
 
 SYSTEM_PROMPT = prompt("furniture_plan")   # text lives in config/ai_config.yaml (prompts.furniture_plan)
 
@@ -60,6 +94,46 @@ class LLMClient:
         r.raise_for_status()
         text = r.json()["choices"][0]["message"]["content"]
         return json.loads(text[text.find("{"):text.rfind("}") + 1])
+    
+    def chat_plan(self, messages: list[dict]) -> dict:
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        body = {
+            "model": self.model,
+            "messages": messages,
+            "temperature": 0.2,
+            "response_format": {"type": "json_object"},
+        }
+        r = requests.post(f"{self.base_url}/chat/completions", headers=headers, json=body, timeout=self.timeout)
+        r.raise_for_status()
+        first_text = r.json()["choices"][0]["message"]["content"]
+
+        try:
+            return _parse_plan_json(first_text)
+        except Exception as err:
+            repair_msgs = messages + [
+                {"role": "assistant", "content": str(first_text)[:1200]},
+                {
+                    "role": "user",
+                    "content": (
+                        f"Invalid JSON ({err}). Return ONLY valid JSON with shape: "
+                        '{"rooms": {"<room_id>": [<action>, ...]}, "summary": "<string or null>"}.'
+                    ),
+                },
+            ]
+            try:
+                r2 = requests.post(
+                    f"{self.base_url}/chat/completions",
+                    headers=headers,
+                    json={**body, "messages": repair_msgs},
+                    timeout=self.timeout,
+                )
+                r2.raise_for_status()
+                second_text = r2.json()["choices"][0]["message"]["content"]
+                return _parse_plan_json(second_text)
+            except Exception:
+                return {"rooms": {}, "summary": None}
 
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
@@ -174,7 +248,7 @@ def furnish(plan: Plan, preferences: Union[DesignPreferences, dict, None] = None
         answer = None
         while answer is None:
             try:
-                answer = llm.chat_json(messages)
+                answer = llm.chat_plan(messages)
             except Exception as e:  # busy, quota, network, bad JSON: next model, else rules do the rest
                 next_name = backups[0].name if backups else "rule_placer"
                 try:

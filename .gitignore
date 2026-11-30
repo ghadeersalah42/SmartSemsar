@@ -22,6 +22,8 @@ data/scripts/build_50_queries.py
 data/scripts/eval_retrieval.py
 eval_intent_extraction_100.json
 run_eval.py
+# backend/AI_core_test_req_4_1/
+
 token.json
 token.json
 *token*.json

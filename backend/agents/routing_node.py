@@ -106,26 +106,36 @@ def supervisor_router_node(state: AgentState) -> dict:
 
     result = get_structured_orchestrator().invoke(formatted_prompt)
 
-    # الموديل ميقدرش يحجز ولا يبعت: أي رد بيدعي كده بيتشال (No false claims of actions)
-    result.suggested_reply = strip_unconfirmed_claims(result.suggested_reply)
-    # Grounded replies: الموديل مبيشوفش الداتابيز، فميكتبش سعر ولا مساحة ولا أوض العميل مقالهاش
-    result.suggested_reply = strip_ungrounded_numbers(result.suggested_reply, user_query)
-
-    print(f"🎯 Detected Path: {result.macro_intent}")
-    safe_print(f"💡 Reason: {result.reasoning}")
-    
-    if result.macro_intent == "search_by_reqs":
-        return {
-        "macro_intent": result.macro_intent,
-        "micro_intent": "new_search",
-        "agent_response": result.suggested_reply,
-        "quick_actions": DEFAULT_QUICK_ACTIONS  # إرجاع الأزرار الأربعة للـ UI دائماً
+    valid_macro = {
+        "search_by_reqs",
+        "sketch_based_search",
+        "direct_sketch_staging",
+        "general_browse",
+        "request_sketch_upload",
     }
+    macro = result.macro_intent if result.macro_intent in valid_macro else "general_browse"
+    raw_reply = getattr(result, "suggested_reply", None)
+    reply = raw_reply.strip() if isinstance(raw_reply, str) and raw_reply.strip() else "أهلاً بك! كيف يمكنني مساعدتك اليوم؟"
+    # الموديل ميقدرش يحجز ولا يبعت: أي رد بيدعي كده بيتشال (No false claims of actions)
+    reply = strip_unconfirmed_claims(reply)
+    # Grounded replies: الموديل مبيشوفش الداتابيز، فميكتبش سعر ولا مساحة ولا أوض العميل مقالهاش
+    reply = strip_ungrounded_numbers(reply, user_query)
+
+    print(f"🎯 Detected Path: {macro}")
+    safe_print(f"💡 Reason: {result.reasoning or 'Fallback / no reason provided'}")
+
+    if macro == "search_by_reqs":
+        return {
+            "macro_intent": macro,
+            "micro_intent": "new_search",
+            "agent_response": reply,
+            "quick_actions": DEFAULT_QUICK_ACTIONS,
+        }
 
     return {
-        "macro_intent": result.macro_intent,
-        "agent_response": result.suggested_reply,
-        "quick_actions": DEFAULT_QUICK_ACTIONS  # إرجاع الأزرار الأربعة للـ UI دائماً
+        "macro_intent": macro,
+        "agent_response": reply,
+        "quick_actions": DEFAULT_QUICK_ACTIONS,
     }
 
 
@@ -139,7 +149,7 @@ def routing_node(state: AgentState) -> dict:
         return {"next_step": "retry"}
 
     if model_state.status == "failed":
-        return {"next_step": "error", "error": model_state.error or "3D model build failed."}
+        return {"next_step": "error", "error_message": model_state.error or "3D model build failed."}
 
     # status == "ready" -> hand off to furniture placement
     return {"next_step": "furniture"}

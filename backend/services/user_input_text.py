@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 from faster_whisper import WhisperModel
 from backend.schema.state import CustomerRequirements
 from backend.ai_config import model, prompt
-
+from backend.schema.contracts import DEFAULT_LLM_TIMEOUT_SEC, DEFAULT_TOOL_TIMEOUT_SEC
 
 # ---------- 1) Schema ----------
 # class CustomerRequirements(BaseModel):
@@ -69,7 +69,8 @@ def transcribe_voice_note(file_path: str) -> str:
         try:
             from groq import Groq
             with open(file_path, "rb") as f:
-                result = Groq().audio.transcriptions.create(
+                client = Groq(timeout=DEFAULT_TOOL_TIMEOUT_SEC)
+                result = client.audio.transcriptions.create(
                     file=(os.path.basename(file_path), f.read()),
                     model=model("asr_cloud"), prompt=VOICE_PROMPT, temperature=0)
             return (result.text or "").strip()
@@ -107,7 +108,8 @@ def _llm_json(messages) -> str:
     if os.getenv("GROQ_API_KEY"):
         try:
             from groq import Groq
-            response = Groq().chat.completions.create(
+            client = Groq(timeout=DEFAULT_LLM_TIMEOUT_SEC)
+            response = client.chat.completions.create(
                 model=model("intake_extraction"),
                 messages=messages, response_format={"type": "json_object"}, temperature=0)
             return response.choices[0].message.content
@@ -161,29 +163,69 @@ def apply_price_per_meter(parsed: dict, text: str) -> dict:
                 parsed["deal_type"] = "buy"
     return parsed
 
+_REQ_FIELDS = [
+    "location",
+    "budget_min",
+    "budget_max",
+    "area_sqm",
+    "bedrooms",
+    "property_type",
+    "purpose",
+    "deal_type",
+    "notes",
+]
 
-def extract_requirements(call_transcript=None, raw_text=None) -> CustomerRequirements:
-    raw_content = _llm_json([
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": build_user_prompt(call_transcript, raw_text)},
-    ])
-    try:
-        parsed = json.loads(raw_content)
-    except json.JSONDecodeError:
-        cleaned = raw_content.strip().strip("`").replace("json\n", "", 1)
-        parsed = json.loads(cleaned)
+def _parse_requirements_payload(raw_text: str, full_text: str) -> CustomerRequirements:
+    s = str(raw_text or "").strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+    start, end = s.find("{"), s.rfind("}")
+    if start == -1 or end == -1 or end < start:
+        raise ValueError("Invalid JSON in requirements output")
+    parsed = json.loads(s[start : end + 1])
+    if not isinstance(parsed, dict):
+        raise ValueError("Requirements JSON must be an object")
 
     if not isinstance(parsed.get("unclear_fields", {}), dict):
-        parsed.pop("unclear_fields")
-    # سعر المتر: الحسبة قبل الـ schema، عشان الميزانية اللي بتطلع منها تتشيك على الحدود المنطقية هي كمان
-    apply_price_per_meter(parsed, f"{call_transcript or ''} {raw_text or ''}")
-    req = CustomerRequirements(**parsed)      # الـ schema بيشيل أي قيمة برّه الحدود المنطقية (unclear_fields)
+        parsed.pop("unclear_fields", None)
 
-    fields = ["location", "budget_min", "budget_max", "area_sqm",
-              "bedrooms", "property_type", "purpose", "deal_type", "notes"]
-    req.missing_fields = [f for f in fields if getattr(req, f) in (None, "unknown")]
-
+    apply_price_per_meter(parsed, full_text)
+    req = CustomerRequirements.model_validate(parsed)
+    req.missing_fields = [f for f in _REQ_FIELDS if getattr(req, f) in (None, "unknown")]
     return req
+
+
+def _safe_requirements_fallback() -> CustomerRequirements:
+    req = CustomerRequirements()
+    req.missing_fields = list(_REQ_FIELDS)
+    return req
+
+
+def extract_requirements(call_transcript=None, raw_text=None) -> CustomerRequirements:
+    full_text = f"{call_transcript or ''} {raw_text or ''}".strip()
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": build_user_prompt(call_transcript, raw_text)},
+    ]
+    raw_content = _llm_json(messages)
+
+    try:
+        return _parse_requirements_payload(raw_content, full_text)
+    except Exception as first_err:
+        # محاولة repair واحدة فقط
+        repair_messages = messages + [
+            {"role": "assistant", "content": str(raw_content)[:1200]},
+            {
+                "role": "user",
+                "content": (
+                    f"Your output was invalid ({first_err}). "
+                    "Return ONLY a single valid JSON object matching the exact schema, no markdown."
+                ),
+            },
+        ]
+        try:
+            repaired_content = _llm_json(repair_messages)
+            return _parse_requirements_payload(repaired_content, full_text)
+        except Exception:
+            return _safe_requirements_fallback()
 
 
 # def extract_requirements(call_transcript=None, raw_text=None) -> CustomerRequirements:

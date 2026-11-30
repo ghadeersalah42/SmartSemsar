@@ -57,11 +57,11 @@ def furniture_node(state: AgentState) -> dict:
     })
     if not result.approved:
         return {"furniture_state": furniture_state, "next_step": "error",
-                "error": "The furnished staging did not pass the checks: " + "; ".join(result.failed_checks)}
+                "error_message": "The furnished staging did not pass the checks: " + "; ".join(result.failed_checks)}
     return {"furniture_state": furniture_state, "next_step": "done"}
 
 
 def _failed(fs: FurnitureState, message: str) -> dict:
     return {"furniture_state": fs.model_copy(update={"status": "failed", "error": message}),
-            "next_step": "error", "error": message}
+            "next_step": "error", "error_message": message}
 
