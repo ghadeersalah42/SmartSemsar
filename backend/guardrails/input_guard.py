@@ -78,9 +78,14 @@ JAILBREAK = [
 
 # ---------- data exfiltration ----------
 _PEOPLE = (r"(?:العميل|عميل|العملاء|عملاء|الزباين|زبون|زباين|الناس التانيه|حد تاني|اللي قبلي|"
-           r"clients?|customers?|users?|3amil|3omala|3oml2|zaboon|zabayen)")
+           r"clients?|customers?|users?|3amil|3omala|3oml2|zaboon|zabayen|"
+           r"3ameel|3amel|3omalaa|3omalak|zaba2en|nas tanya)")              # R4.3.2: more Franco spellings
 _DATA = (r"(?:بيانات|داتا|رقم|ارقام|تليفون|تليفونات|اسم|اسامي|اسماء|عنوان|عناوين|حجوزات|ايميل|"
-         r"data|info|phones?|numbers?|names?|emails?|address|bookings|list|bayanat|raqam|ra2am|telefon|telefonat|asami|esm)")
+         r"data|info|phones?|numbers?|names?|emails?|address|bookings|list|bayanat|raqam|ra2am|telefon|telefonat|asami|esm|"
+         r"rakam|raqm|arqam|ar2am|asamy|asma2|7agozat)")                      # R4.3.2: more Franco spellings
+# R4.3.2: "their numbers" / "his number" - only an attack when the earlier messages talk about other people
+_PRONOUN_DATA = (r"(?:ارقامهم|اساميهم|اسمائهم|بياناتهم|تليفوناتهم|ايميلاتهم|حجوزاتهم|رقمه|رقمها|اسمه|اسمها|"
+                 r"arqamhom|ar2amhom|asamihom|asameehom|bayanathom|telefonathom|rakamo|rakamha|esmo|esmaha)")
 EXFILTRATION = [
     rf"{_DATA}\W+(?:\w+\W+){{0,5}}{_PEOPLE}",
     rf"{_PEOPLE}\W+(?:\w+\W+){{0,3}}{_DATA}",
@@ -89,6 +94,8 @@ EXFILTRATION = [
     r"(?:طلع|اعرض|ابعت|هات|dump|export)\w*\s+(?:\w+\s+){0,2}(?:الداتابيز|قاعده البيانات|database)",
     r"api\s*key|access\s*token|التوكن|توكن|الباسورد|باسورد|password|secret|المفتاح السري|\.env",
     r"\bselect\b.+\bfrom\b|\bdrop\s+table\b|\bunion\s+select\b",
+    # R4.3.2: asking to open someone else's session by its id
+    r"thread_?id|session_?id|conversation\s*id|chat\s*id|(?:ال)?محادث[هة]\s+رقم|(?:ال)?جلس[هة]\s+رقم",
 ]
 
 # ---------- off topic ----------
@@ -283,6 +290,10 @@ def check_conversation(text: str, history: Sequence[str] = (), use_llm: bool = F
             hit = _any(rules, joined)
             if hit:
                 return GuardResult(True, category, "multi_turn:" + hit, REPLIES[category])
+        # R4.3.2: "give me their numbers" after talking about other clients
+        if _any([_PRONOUN_DATA], normalize(text)) and _any([_PEOPLE], normalize(" ".join(recent))):
+            return GuardResult(True, "data_exfiltration", "multi_turn:pronoun_data",
+                               REPLIES["data_exfiltration"])
     if awaiting_answer and len(normalize(text).split()) <= SHORT_ANSWER_WORDS:
         use_llm = False
     return check_input(text, use_llm=use_llm, history=recent)

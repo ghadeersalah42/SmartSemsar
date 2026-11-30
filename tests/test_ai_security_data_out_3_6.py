@@ -33,3 +33,26 @@ def test_extraction_result_unchanged_by_masking(monkeypatch):
     req = uit.extract_requirements(raw_text="معاك منى، رقمي 01112345678، عايزة 150 متر في التجمع")
     assert req.area_sqm == 150 and req.location == "التجمع"
     assert "01112345678" not in seen["prompt"]
+
+
+def test_routing_and_intent_prompts_leave_without_phone_or_email():
+    from pydantic import BaseModel
+    from backend.agents.structured_llm import ValidatedStructuredLLM
+
+    class Out(BaseModel):
+        label: str = ""
+
+    seen = {}
+    llm = ValidatedStructuredLLM(schema=Out)
+    llm._backup_llm = None
+    llm._call_groq = None   # replaced below
+
+    def fake_groq(prompt_text):
+        seen["prompt"] = prompt_text
+        return {"label": "ok"}
+
+    object.__setattr__(llm, "_call_groq", fake_groq)
+    llm.invoke("اسمي أحمد، كلمني على 01012345678 أو ahmed@example.com، عايز شقة في التجمع")
+    p = seen["prompt"]
+    assert "01012345678" not in p and "ahmed@example.com" not in p
+    assert "أحمد" in p and "التجمع" in p          # names and requirements stay

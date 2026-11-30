@@ -172,6 +172,10 @@ class ValidatedStructuredLLM(RunnableSerializable[Any, SchemaT]):
 
     def invoke(self, input: Any, config: Any = None, **kwargs: Any) -> SchemaT:
         prompt_text = self._prompt_text(input)
+        # R4.3.6: routing / intent never need a phone number or email, and they never belong in a reply,
+        # so they are masked before the prompt leaves for Groq / Gemini (names stay: the reply may greet the client)
+        from backend.guardrails.pii import mask_contacts
+        prompt_text = mask_contacts(prompt_text)
 
         # 1) Primary: Groq
         try:

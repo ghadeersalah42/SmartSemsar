@@ -9,5 +9,7 @@ the team lead / supervisor signs off the decision column.
 | **pyannote speaker-diarization-community-1** (`pyannote/speaker-diarization-community-1`), who is speaking in a call | CC-BY-4.0 ([model card](https://huggingface.co/pyannote/speaker-diarization-community-1)) | Yes (CC-BY allows commercial use with attribution) | None | None | Attribution (credit pyannote and cite the papers listed on the card). Gated: accept the conditions and share your Hugging Face info, then use an HF token (`HF_TOKEN`). The gate text sits behind the login wall, so the token owner must read it once. The paid pyannoteAI "precision-2" API is a different product, not used. | **Use**: add the attribution to the README / about page; the token owner confirms the gate conditions. |
 | **TripoSR** (`stabilityai/TripoSR`), local photo to 3D fallback | MIT ([GitHub LICENSE](https://github.com/VAST-AI-Research/TripoSR/blob/main/LICENSE), card says MIT) | Yes | None | None | Keep the copyright + MIT notice with any copy of the code / weights. The card asks not to make offensive 3D content (not a licence term). Training data (Objaverse renders) is CC-BY; that is the data's licence, not the weights'. | **Use**: keep the MIT notice in the repo (third-party notices). |
 
-Open since Round 2 and now closed: all three have a decision. One follow-up for Hunyuan3D: the EU / UK / South Korea restriction
-and the provider disclosure are product changes, listed in `docs/security/owasp_llm_top10.md` (supply chain row).
+Open since Round 2 and now closed: all three have a decision. Done in the product: `THIRD_PARTY_NOTICES.md` (credits,
+the MIT notice, the Hunyuan terms), and the 3D page names the provider, says Tencent does not endorse it, marks the 3D
+content as AI-generated and says it is not offered in the EU / UK / South Korea. A real geo-block needs the deployment's
+location data and is left to whoever hosts the app.

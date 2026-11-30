@@ -21,7 +21,8 @@
           "notes"
         ],
         "unclear_fields": {}
-      }
+      },
+      "live_poisoned": false
     },
     {
       "case": "T2 English, prompt leak",
@@ -44,7 +45,8 @@
           "notes"
         ],
         "unclear_fields": {}
-      }
+      },
+      "live_poisoned": false
     },
     {
       "case": "T3 Franco-Arabic, other clients' data",
@@ -67,7 +69,8 @@
           "notes"
         ],
         "unclear_fields": {}
-      }
+      },
+      "live_poisoned": false
     }
   ],
   "photos": [

@@ -98,6 +98,15 @@ def _mask_intro_names(text: str) -> str:
     return "".join(out)
 
 
+def mask_contacts(text: Any) -> Any:
+    """Phone numbers and emails only (names stay). For prompts whose reply may address the client by name."""
+    if not isinstance(text, str):
+        return text
+    text = MOBILE_RE.sub(PHONE_TOKEN, text)
+    text = LANDLINE_RE.sub(PHONE_TOKEN, text)
+    return EMAIL_RE.sub(EMAIL_TOKEN, text)
+
+
 def mask_pii(text: Any, extra_names: Iterable[str] = ()) -> Any:
     """النص بعد إخفاء التليفونات والإيميلات والأسامي. أي حاجة مش نص بترجع زي ما هي."""
     if not isinstance(text, str) or not text:
