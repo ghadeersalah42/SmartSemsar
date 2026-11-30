@@ -102,6 +102,10 @@ class FurniturePhoto(BaseModel):
                 or not width_range_m[0] <= width <= width_range_m[1]:
             width = None
         name = text(data.get("name"))
+        # R4.3.3: text read from the photo is data: a name / description carrying instructions is dropped
+        from backend.guardrails.untrusted import clean_field
+        name = clean_field(name, "photo_name")
+        description = clean_field(text(data.get("description")), "photo_description")
 
         if scene != "single_item":
             kind, width, reason = None, None, NOT_USABLE[scene]
@@ -114,7 +118,7 @@ class FurniturePhoto(BaseModel):
         return cls(usable=reason is None, reason=reason, scene=scene, kind=kind, name=name,
                    width_m=round(float(width), 2) if width is not None else None, style=style,
                    colors=words(data.get("colors")), materials=words(data.get("materials")),
-                   description=text(data.get("description")))
+                   description=description)
 
     def style_preferences(self) -> dict[str, Any]:
         """The part of the photo that feeds DesignPreferences (works for room photos too)."""

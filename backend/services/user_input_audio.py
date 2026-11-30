@@ -375,7 +375,8 @@ def extract_customer_profile(conversation):
             ("system", SYSTEM_PROMPT),
             ("human", "Customer conversation:\n\n{conversation}"),
         ])
-        result = (prompt | structured_llm).invoke({"conversation": text})
+        from backend.guardrails.untrusted import as_data      # R4.3.3: the call is data, never instructions
+        result = (prompt | structured_llm).invoke({"conversation": as_data(text, "call_transcript")})
         if isinstance(result, CustomerRequirements):
             return result
         if isinstance(result, dict):

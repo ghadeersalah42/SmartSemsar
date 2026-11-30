@@ -102,7 +102,9 @@ SYSTEM_PROMPT = prompt("intake_extraction")   # text lives in config/ai_config.y
 def build_user_prompt(call_transcript=None, raw_text=None) -> str:
     parts = []
     if call_transcript:
-        parts.append(f"--- CALL TRANSCRIPT ---\n{call_transcript}")
+        # R4.3.3: المكالمة داتا مش أوامر: الجمل اللي فيها أوامر بتتشال، والباقي جوه <untrusted_data>
+        from backend.guardrails.untrusted import as_data
+        parts.append(f"--- CALL TRANSCRIPT ---\n{as_data(call_transcript, 'call_transcript')}")
     if raw_text:
         parts.append(f"--- CUSTOMER TEXT ---\n{raw_text}")
     return "\n\n".join(parts) if parts else "No input provided."

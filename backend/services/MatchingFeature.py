@@ -263,6 +263,9 @@ class PropertyMatchingService:
         print("---enter---")
         self.csv_path = csv_path
         self.df = pd.read_csv(csv_path)
+        # R4.3.3: listings are checked when they enter the index (BM25 / e5 / Chroma), not only at search time
+        from backend.guardrails.untrusted import screen_listings
+        self.df, self.quarantined = screen_listings(self.df)
         self.df["_str_id"] = self.df["property_id"].astype(str)
         self._id_to_pos = {pid: idx for idx, pid in enumerate(self.df["_str_id"].tolist())}
         self._enriched_docs: List[str] = [build_enriched_text(row) for _, row in self.df.iterrows()]

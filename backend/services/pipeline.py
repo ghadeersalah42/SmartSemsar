@@ -395,7 +395,8 @@ def extract_customer_profile(conversation):
 
     text = "\n".join(f"{t['speaker']}: {t['text']}" for t in conversation)
     print(text)
-    return (prompt | structured_llm).invoke({"conversation": text})
+    from backend.guardrails.untrusted import as_data      # R4.3.3: the call is data, never instructions
+    return (prompt | structured_llm).invoke({"conversation": as_data(text, "call_transcript")})
 
 
 # ------------------------------------------------------------------ main
