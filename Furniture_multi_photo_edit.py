@@ -887,6 +887,12 @@ with gr.Blocks(title="Smart Semsar - furnish with your own furniture") as demo:
     gr.Markdown(f"Keys found: GEMINI_API_KEY {'yes' if setting('GEMINI_API_KEY') else 'no'} · "
                 f"GROQ_API_KEY {'yes' if setting('GROQ_API_KEY') else 'no'} · "
                 f"planner model: {PLANNER_MODEL.name if PLANNER_MODEL else 'none (rules only)'}")
+    # R4.3.7: the Hunyuan3D licence asks the provider to name itself and say Tencent does not endorse it,
+    # and its use policy asks to say the 3D content is AI-generated
+    gr.Markdown("<small>Provided by the Smart Semsar team. The 3D models are AI-generated with Tencent Hunyuan3D-2 "
+                "(Tencent Hunyuan 3D 2.0 Community License; Smart Semsar is not affiliated with or endorsed by "
+                "Tencent) or TripoSR (MIT). Not available in the EU, the UK or South Korea. "
+                "See THIRD_PARTY_NOTICES.md.</small>")
 
     read_btn.click(add_photos, [photos, paths, table, listing], [table, report, paths, piece, photos])
     clear_btn.click(start_over, None, [table, report, paths, piece, made, staging_st, catalog_st, view, download, item])
