@@ -215,6 +215,19 @@ def input_node(state: AgentState) -> Dict[str, Any]:
             if combined_text:
                 combined_text, merged_req = clarify_requirements(combined_text, merged_req, check_text=False)
 
+        # R4.2.6: نفس القراءة اللي في البحث الجديد؛ التصحيح بيتدمج على المواصفات بعد التعديل
+        def _apply_correction(answer: str, base=merged_req):
+            try:
+                fix = extract_requirements(call_transcript=None, raw_text=answer)
+            except Exception as exc:
+                safe_print(f"⚠️ Modify correction extraction failed ({type(exc).__name__}).")
+                return base
+            return _merge_requirements(base, fix)
+
+        combined_text, merged_req, _ = confirm_requirements(
+            combined_text, merged_req, state.get("asr_confidence"), apply_correction=_apply_correction)
+        merged_req = revalidate(merged_req)
+
         return {
             "user_req_text": combined_text,
             "user_query": edit_text or combined_text,

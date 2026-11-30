@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import math
 import re
-from typing import Any, Iterable, Optional, Tuple
+from typing import Any, Callable, Iterable, Optional, Tuple
 
 from backend.ai_config import threshold
 from backend.guardrails.grounding import numbers_in
@@ -110,8 +110,12 @@ def is_yes(answer: Any) -> bool:
     return is_explicit_yes(answer) or (isinstance(answer, str) and bool(_YES.match(_norm(answer))))
 
 
-def confirm_requirements(text: str, req: Any, asr_conf: Optional[float] = None) -> Tuple[str, Any, bool]:
-    """(text, req, asked). سؤال واحد بس: بعد التصحيح البحث بيكمل (مفيش loop)."""
+def confirm_requirements(text: str, req: Any, asr_conf: Optional[float] = None,
+                         apply_correction: Optional[Callable[[str], Any]] = None) -> Tuple[str, Any, bool]:
+    """(text, req, asked). سؤال واحد بس: بعد التصحيح البحث بيكمل (مفيش loop).
+
+    apply_correction(answer) -> req: لو اتبعتت (زي مسار modify_search) التصحيح بيتطبق على المواصفات
+    الحالية بدل ما نعيد الاستخراج من الكلام كله (اللي فيه الطلب القديم والتعديل مع بعض)."""
     if req is None or not needs_readback(asr_conf, extraction_support(text, req)):
         return text, req, False
     from langgraph.types import interrupt
@@ -124,6 +128,8 @@ def confirm_requirements(text: str, req: Any, asr_conf: Optional[float] = None) 
     if not answer or is_yes(answer):
         return text, req, True
     text = with_clarification(text or "", answer)
+    if apply_correction is not None:
+        return text, apply_correction(answer), True
     new_req = extract_requirements(call_transcript=None, raw_text=text)
     if getattr(new_req, "deal_type", None) in (None, "unknown"):
         new_req.deal_type = req.deal_type

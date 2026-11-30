@@ -245,6 +245,52 @@ def test_confirm_requirements_does_not_ask_when_sure(monkeypatch):
     assert confirm_fields.confirm_requirements(REC9, req, asr_conf=0.9)[2] is False
 
 
+def test_confirm_requirements_uses_apply_correction_when_given(monkeypatch):
+    import langgraph.types
+    from backend.guardrails import confirm_fields
+    from backend.services import user_input_text
+    monkeypatch.setattr(langgraph.types, "interrupt", lambda payload: "لا، 3 غرف")
+    monkeypatch.setattr(user_input_text, "extract_requirements",
+                        lambda **kw: pytest.fail("full re-extraction on the modify path"))
+    req = CustomerRequirements(location="6th of October", bedrooms=4, budget_max=5_000_000, deal_type="buy")
+    seen = []
+    fixed = CustomerRequirements(location="6th of October", bedrooms=3, budget_max=5_000_000, deal_type="buy")
+    text, new_req, did_ask = confirm_fields.confirm_requirements(
+        REC9, req, apply_correction=lambda answer: seen.append(answer) or fixed)
+    assert did_ask and seen == ["لا، 3 غرف"] and new_req.bedrooms == 3
+    assert "3 غرف" in text
+
+
+def test_modify_search_reads_back_and_merges_the_correction(monkeypatch):
+    """modify_search (R4.1 routing fix) لازم يعدي على R4.2.6 زي new_search."""
+    import langgraph.types
+    from backend.agents import input_node as node
+    from backend.guardrails import confirm_fields
+    old = CustomerRequirements(location="New Cairo", bedrooms=3, budget_max=5_000_000, deal_type="buy")
+    edit = CustomerRequirements(location="Sheikh Zayed", deal_type="unknown")
+    fix = CustomerRequirements(bedrooms=2, deal_type="unknown")
+    calls = []
+
+    def fake_extract(call_transcript=None, raw_text=None):
+        calls.append(raw_text)
+        return edit if len(calls) == 1 else fix
+
+    monkeypatch.setattr(node, "extract_requirements", fake_extract)
+    monkeypatch.setattr(node, "clarify_requirements", lambda t, r, **kw: (t, r))
+    monkeypatch.setattr(confirm_fields, "needs_readback", lambda *a, **k: True)
+    import backend.services.user_input_text as uit
+    monkeypatch.setattr(uit, "extract_requirements", fake_extract)
+    asked = []
+    monkeypatch.setattr(langgraph.types, "interrupt", lambda payload: asked.append(payload) or "لا، أوضتين")
+    out = node.input_node({"micro_intent": "modify_search", "customer_reqs": old,
+                           "user_req_text": "شقة 3 غرف في التجمع", "user_query": "خليها الشيخ زايد"})
+    assert len(asked) == 1 and asked[0]["type"] == "confirm_fields"
+    req = out["customer_reqs"]
+    assert req.location == "Sheikh Zayed" and req.bedrooms == 2
+    assert req.budget_max == 5_000_000 and req.deal_type == "buy"
+    assert calls == ["خليها الشيخ زايد", "لا، أوضتين"]
+
+
 def test_input_node_contract_reads_asr_confidence():
     from backend.schema.node_contracts import INPUT_NODE_CONTRACT
     assert "asr_confidence" in INPUT_NODE_CONTRACT.reads
