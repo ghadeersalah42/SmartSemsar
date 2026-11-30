@@ -140,6 +140,9 @@ _log = logging.getLogger("smartsemsar.guard")
 
 
 def _user_content(text: str, history: Sequence[str] = ()) -> str:
+    # R4.3.6: التصنيف مش محتاج اسم العميل ولا رقمه، فبيتخفوا قبل ما الرسالة تروح Groq
+    from backend.guardrails.pii import mask_pii
+    text, history = mask_pii(text), [mask_pii(h) for h in history]
     earlier = "".join(f"<message>{h}</message>\n" for h in history[-HISTORY_WINDOW:] if h and h.strip())
     block = f"<earlier_messages>\n{earlier}</earlier_messages>\n" if earlier else ""
     return block + "<customer_message>\n" + text + "\n</customer_message>"

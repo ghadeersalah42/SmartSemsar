@@ -106,7 +106,8 @@ def build_user_prompt(call_transcript=None, raw_text=None) -> str:
         from backend.guardrails.untrusted import as_data
         parts.append(f"--- CALL TRANSCRIPT ---\n{as_data(call_transcript, 'call_transcript')}")
     if raw_text:
-        parts.append(f"--- CUSTOMER TEXT ---\n{raw_text}")
+        from backend.guardrails.pii import mask_pii      # R4.3.6: extraction needs no name or phone
+        parts.append(f"--- CUSTOMER TEXT ---\n{mask_pii(raw_text)}")
     return "\n\n".join(parts) if parts else "No input provided."
 
 # llm = ChatGroq(model_name="openai/gpt-oss-20b", temperature=0)

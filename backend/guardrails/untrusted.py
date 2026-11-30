@@ -71,6 +71,8 @@ def as_data(text: Any, source: str) -> str:
     """النص المش موثوق بعد التنضيف، جوه وسم واضح للموديل"""
     clean, _ = neutralize(text, source)
     clean = _TAG.sub("", clean or "")
+    from backend.guardrails.pii import mask_pii          # R4.3.6: names / phones never leave in a transcript
+    clean = mask_pii(clean)
     return f'<untrusted_data source="{source}">\n{clean}\n</untrusted_data>'
 
 
