@@ -29,6 +29,7 @@ from backend.agents.semsar_graph import build_graph_config
 from backend.guardrails.input_guard import check_conversation, warm_up_local_guard
 from backend.guardrails.output_guard import client_error, safe_reply
 from backend.guardrails.safety_gate import actions_allowed, blocked_action, mark_checks
+from backend.guardrails import limits
 from backend.guardrails.pii import register_name, get_logger
 from backend.guardrails.actions import action_reply
 from backend.guardrails.grounding import DEPOSIT_MONTHS, display_fields, facts, rent_details_text, report_info
@@ -708,6 +709,10 @@ def render_chat_flow():
     voice_conf = None          # R4.2.6: ثقة تفريغ التسجيل، بتروح للجراف عشان يأكد لو مش متأكد
     if voice_note is not None:
         st.session_state.voice_key += 1
+        audio_limit = limits.check_audio(limits.wav_seconds(voice_note.getvalue()), "voice")   # R4.3.4
+        if not audio_limit.ok:
+            st.warning(audio_limit.message)
+            st.stop()
         voice_path = VOICE_DIR / f"voice_{uuid.uuid4().hex[:8]}.wav"
         voice_path.write_bytes(voice_note.getvalue())
         with st.spinner("جاري تحويل التسجيل لنص..."):
@@ -725,6 +730,14 @@ def render_chat_flow():
 
     # ==================== 🖥️ MAIN AREA ====================
     if submit_button and user_query:
+        # R4.3.4: رسالة طويلة أوي أو جلسة بتغرّق البوت: الرسالة متوصلش للموديل خالص (مفيش تكلفة)
+        used = limits.check_message(user_query)
+        if used.ok:
+            used = limits.register_turn(st.session_state.thread_id, user_query)
+        if not used.ok:
+            add_msg("user", user_query[:300] + ("…" if len(user_query) > 300 else ""))
+            add_msg("assistant", used.message)
+            st.rerun()
         add_msg("user", user_query)
         st.session_state.show_checkout_page = False
         _save_ui_state(st.session_state.thread_id, {"show_checkout_page": False})

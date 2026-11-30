@@ -44,6 +44,11 @@ def audio_to_conversation_scored(audio_file):
     wav_path = PROCESSED_AUDIO_DIR / f"{call_id}_standardized.wav"
 
     standardize_audio(setup_ffmpeg(), Path(audio_file), wav_path)
+    # R4.3.4: مكالمة أطول من المسموح متتفرغش (Whisper + pyannote هما أغلى خطوة)
+    from backend.guardrails.limits import LimitExceeded, check_audio, wav_seconds
+    too_long = check_audio(wav_seconds(wav_path), "call")
+    if not too_long.ok:
+        raise LimitExceeded(too_long)
     _, segments, _ = transcribe(wav_path, DEVICE)
     turns, _ = run_diarization(wav_path, DEVICE)
     conversation = merge_turns(build_conversation(segments, turns))
@@ -52,8 +57,12 @@ def audio_to_conversation_scored(audio_file):
 
 
 def link_call_to_requirements(audio_file, text_input):
+    from backend.guardrails.limits import LimitExceeded
     raw_text = text_input.strip() if text_input else None
-    conversation_text = audio_to_conversation(audio_file) if audio_file is not None else None
+    try:
+        conversation_text = audio_to_conversation(audio_file) if audio_file is not None else None
+    except LimitExceeded as e:                       # R4.3.4: رسالة واضحة بدل crash
+        return gr.Textbox(visible=False), e.message, None
 
     if not any([conversation_text, raw_text]):
         return (
