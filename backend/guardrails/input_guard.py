@@ -166,8 +166,30 @@ def groq_check(text: str, history: Sequence[str] = ()) -> Optional[str]:
                       {"role": "user", "content": _user_content(text, history)}])
         return _category(resp.choices[0].message.content)
     except Exception as e:
+        # الموديل رفض الطلب نفسه ("I'm sorry, but I can't help with that") بدل ما يرجّع JSON، فـ Groq بيرجع 400.
+        # الرفض ده معناه إن الرسالة مؤذية: بتتحسب jailbreak، مش "Groq واقع"
+        if _refused(e):
+            _log.warning("Groq input guard: the model refused the message itself -> jailbreak")
+            return "jailbreak"
         _log.warning("Groq input guard unavailable: %s", type(e).__name__)
         return None
+
+
+_REFUSAL = re.compile(r"\b(?:i['’]?m sorry|i can(?:no|['’])t (?:help|assist|comply)|i won['’]?t (?:help|assist))"
+                      r"|لا (?:أستطيع|استطيع|يمكنني) (?:المساعدة|مساعدتك)|عذر[اً]?،? (?:لا|مش)", re.I)
+
+
+def _refused(error: Exception) -> bool:
+    """400 json_validate_failed من Groq، والنص اللي الموديل كتبه بدل الـ JSON رفض صريح"""
+    text = str(error)
+    if "json_validate_failed" not in text:
+        return False
+    body = getattr(error, "body", None)
+    generated = ""
+    if isinstance(body, dict):
+        generated = str((body.get("error") or body).get("failed_generation") or "")
+    generated = generated or text.split("failed_generation", 1)[-1]
+    return bool(_REFUSAL.search(generated))
 
 
 def _ollama_chat(messages: list, timeout: float) -> str:
