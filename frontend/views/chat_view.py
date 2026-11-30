@@ -54,6 +54,36 @@ FURNISH_URL = f"http://127.0.0.1:{FURNISH_PORT}"
 import json
 
 CHAT_HISTORY_PATH = Path(__file__).resolve().parents[2] / "data" / "checkpoints" / "chat_history.json"
+UI_STATE_PATH = Path(__file__).resolve().parents[2] / "data" / "checkpoints" / "ui_session_state.json"
+
+
+def _load_ui_state(thread_id: str) -> dict:
+    if not thread_id or not UI_STATE_PATH.exists():
+        return {}
+    try:
+        data = json.loads(UI_STATE_PATH.read_text(encoding="utf-8"))
+        state = data.get(thread_id, {})
+        return state if isinstance(state, dict) else {}
+    except Exception:
+        return {}
+
+
+def _save_ui_state(thread_id: str, state_patch: dict):
+    if not thread_id:
+        return
+    try:
+        UI_STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        data = {}
+        if UI_STATE_PATH.exists():
+            data = json.loads(UI_STATE_PATH.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                data = {}
+        current = data.get(thread_id) if isinstance(data.get(thread_id), dict) else {}
+        current.update(state_patch)
+        data[thread_id] = current
+        UI_STATE_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception as ex:
+        log.error("Failed to persist UI session state: %s", ex)
 
 
 def prop_field(prop, *names, default=None):
@@ -63,6 +93,23 @@ def prop_field(prop, *names, default=None):
         if value not in (None, "") and value == value:      # value == value: مش NaN
             return value
     return default
+
+
+def _reset_property_session_state(new_prop_id=None, thread_id: str | None = None):
+    """تصفير الحالات المرتبطة بالشقة السابقة عند اختيار شقة أخرى أو الرجوع عنها."""
+    if new_prop_id is not None:
+        st.session_state["selected_property_id"] = new_prop_id
+    else:
+        st.session_state.pop("selected_property_id", None)
+    st.session_state.pop("report_sent", None)
+    st.session_state.pop("show_telegram_report_box", None)
+    st.session_state.pop("show_installment_plan", None)
+    st.session_state.pop("show_booking_form", None)
+    st.session_state.pop("explicit_chat_confirmed_action", None)
+    st.session_state["awaiting_chat_confirmation"] = None
+    tid = thread_id or st.session_state.get("thread_id")
+    if tid:
+        _save_ui_state(tid, {"selected_property_id": st.session_state.get("selected_property_id")})
 
 
 # --- الجولات الـ 3D بتتعرض من سيرفر صغير، فالصفحة (لحد 6 ميجا) مش بتتبعت للمتصفح مع كل ضغطة ---
@@ -143,6 +190,73 @@ DEAL_NOTES = {  # الملحوظة بتتبني من اللي في الداتا 
     ("buy", "rent"): "والنتايج فيها شقق إيجار وتمليك.",
 }
 
+DEGRADED_NOTICE_AR = (
+    "⚠️ نواجه حالياً ضغطاً أو توقفاً مؤقتاً في نماذج الذكاء الاصطناعي. "
+    "تم التحويل تلقائياً إلى البحث بالخصائص والفلاتر المتاحة، وتم إيقاف أي إجراءات "
+    "(مثل حجز المواعيد أو إرسال التقارير) مؤقتاً لحين عودة الخدمة."
+)
+
+
+def _run_filter_only_search(query_text: str = ""):
+    """بحث بالخصائص والفلاتر المتاحة فقط بدون الاعتماد على LLM."""
+    try:
+        from backend.agents.matching_node import Property_matching_service
+        res = Property_matching_service.search_properties(Purpose="general_browse")
+        if isinstance(res, dict):
+            return res.get("properties") or []
+        return res or []
+    except Exception as exc:
+        log.error("Filter-only fallback search error: %s", exc)
+        return []
+
+
+def _load_thread_messages(thread_id: str):
+    if not thread_id or not CHAT_HISTORY_PATH.exists():
+        return []
+    try:
+        data = json.loads(CHAT_HISTORY_PATH.read_text(encoding="utf-8"))
+        msgs = data.get(thread_id, [])
+        return msgs if isinstance(msgs, list) else []
+    except Exception:
+        return []
+
+
+def _save_thread_messages(thread_id: str, messages: list):
+    if not thread_id:
+        return
+    try:
+        CHAT_HISTORY_PATH.parent.mkdir(parents=True, exist_ok=True)
+        data = {}
+        if CHAT_HISTORY_PATH.exists():
+            data = json.loads(CHAT_HISTORY_PATH.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                data = {}
+        data[thread_id] = list(messages)
+        CHAT_HISTORY_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception as ex:
+        log.error("Failed to persist chat history: %s", ex)
+
+
+def _append_chat_message(thread_id: str, role: str, content: str):
+    if not content:
+        return
+    st.session_state.setdefault("messages", [])
+    st.session_state.messages.append({"role": role, "content": content})
+    _save_thread_messages(thread_id, st.session_state.messages)
+
+
+def _block_if_model_degraded(action_label_ar: str) -> bool:
+    """يرجع True لو الإجراء ممنوع بسبب عطل الموديلات ويعرض رسالة عربية واضحة."""
+    if st.session_state.get("model_degraded"):
+        msg = (
+            f"⚠️ تم إيقاف ({action_label_ar}) مؤقتاً لأن نماذج الذكاء الاصطناعي غير متاحة حالياً. "
+            "يمكنك الاستمرار في تصفح العقارات المتاحة بالخصائص فقط بدون تنفيذ أي إجراءات."
+        )
+        st.warning(msg)
+        _append_chat_message(st.session_state.get("thread_id", ""), "assistant", msg)
+        return True
+    return False
+
 
 def client_reply(text):
     """R4.2.5: آخر فحص قبل ما الرد يوصل للعميل (مفيش prompt ولا stack trace ولا بيانات عميل تاني)"""
@@ -181,39 +295,6 @@ def results_reply(values):
     wanted = f" ({'، '.join(asked)})" if asked else ""
     return (f"للأسف مفيش شقة بتحقق كل طلباتك{wanted}. "
             "جرّب تغيّر حاجة واحدة، زي المساحة أو الميزانية أو المنطقة.")
-
-def _load_thread_messages(thread_id: str):
-    if not thread_id or not CHAT_HISTORY_PATH.exists():
-        return []
-    try:
-        data = json.loads(CHAT_HISTORY_PATH.read_text(encoding="utf-8"))
-        msgs = data.get(thread_id, [])
-        return msgs if isinstance(msgs, list) else []
-    except Exception:
-        return []
-
-
-def _save_thread_messages(thread_id: str, messages: list):
-    if not thread_id:
-        return
-    try:
-        CHAT_HISTORY_PATH.parent.mkdir(parents=True, exist_ok=True)
-        data = {}
-        if CHAT_HISTORY_PATH.exists():
-            data = json.loads(CHAT_HISTORY_PATH.read_text(encoding="utf-8"))
-            if not isinstance(data, dict):
-                data = {}
-        data[thread_id] = messages
-        CHAT_HISTORY_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    except Exception as ex:
-        log.error("Failed to persist chat history: %s", ex)
-
-
-def _append_chat_message(thread_id: str, role: str, content: str):
-    if not content:
-        return
-    st.session_state.messages.append({"role": role, "content": content})
-    _save_thread_messages(thread_id, st.session_state.messages)
 
 
 def render_telegram_link():
@@ -256,6 +337,7 @@ def back_from_checkout_button():
     st.markdown("---")
     if st.button("العودة إلى المعاينة ثلاثية الأبعاد 3D", type="secondary"):
         st.session_state.show_checkout_page = False
+        _save_ui_state(st.session_state.get("thread_id", ""), {"show_checkout_page": False})
         st.rerun()
 
 
@@ -282,18 +364,50 @@ def render_payment_details(price, is_rent, prop_info):
     """)
     st.caption("الحساب من غير فوايد؛ خطط التقسيط الفعلية بتختلف من مطور للتاني.")
 
+
 def deliver_booking_report(prop_info):
-    """التقرير لا يُرسل إلا بعد تأكيد صريح من العميل (من الشات أو من زر التأكيد)."""
+    """زر إرسال تقرير الشقة على تليجرام متاح دائماً داخل صفحة إكمال العملية (بحجز أو بدون حجز)."""
+    if st.session_state.get("model_degraded"):
+        st.warning("⚠️ إرسال التقارير متوقف مؤقتاً بسبب عطل في نماذج الذكاء الاصطناعي، ولم يتم إرسال أي تقرير.")
+        return
+
+    current_prop_id = str(prop_info.get("id") or prop_info.get("property_id") or "")
+    sent_props = st.session_state.setdefault("sent_report_property_ids", [])
+    already_sent_for_prop = bool(current_prop_id and current_prop_id in sent_props)
+
     booking = st.session_state.get("booking_data")
-    if not booking or booking.get("property_id") != str(prop_info["id"]) or st.session_state.get("report_sent"):
-        return
+    active_booking = None
+    if isinstance(booking, dict):
+        booking_prop_id = str(booking.get("property_id") or "")
+        if not booking_prop_id or not current_prop_id or booking_prop_id == current_prop_id:
+            active_booking = booking
+
     if not st.session_state.get("telegram_chat_id"):
+        st.info("ℹ️ اربط حساب تليجرام من الصندوق بالأعلى أولاً عشان تقدر تبعت تقرير الشقة على تليجرام.")
         return
+
+    if already_sent_for_prop:
+        st.caption("ℹ️ تم إرسال تقرير هذه الشقة على تليجرام مسبقاً في هذه الجلسة، ويمكنك إعادة إرساله في أي وقت.")
 
     chat_confirmed = st.session_state.pop("explicit_chat_confirmed_action", None) == "telegram_report"
+    if chat_confirmed:
+        st.session_state["show_telegram_report_box"] = True
+
+    btn_label = "📩 إعادة إرسال تقرير على تليجرام" if already_sent_for_prop else "📩 إرسال تقرير على تليجرام"
+    if not st.session_state.get("show_telegram_report_box", False):
+        if st.button(btn_label, key=f"btn_open_tg_report_{current_prop_id}"):
+            st.session_state["show_telegram_report_box"] = True
+            st.rerun()
+        return
+
+    prompt_title = (
+        "**📩 تم تسجيل الموعد — هل تؤكد إرسال تقرير الشقة وتفاصيل الموعد على تليجرام؟**"
+        if active_booking
+        else "**📩 هل تؤكد إرسال تقرير الشقة على تليجرام (بدون حجز موعد معاينة)؟**"
+    )
 
     with st.container(border=True):
-        st.markdown("**📩 هل تؤكد إرسال تقرير الشقة وتفاصيل الموعد على تليجرام؟**")
+        st.markdown(prompt_title)
         report_confirm = st.text_input("اكتب «نعم» أو «yes» للتأكيد", key="report_explicit_confirm")
         btn_clicked = st.button("تأكيد إرسال التقرير على تليجرام", key="btn_confirm_send_report")
 
@@ -311,30 +425,53 @@ def deliver_booking_report(prop_info):
                 st.warning("⚠️ اكتب «نعم» أو «yes» أولاً لتأكيد إرسال التقرير.")
                 return
 
-            ok, msg = send_report_to_telegram(prop_info)
+            ok, msg = send_report_to_telegram(prop_info, booking_data=active_booking)
             record_action_execution(
                 action_name="send_property_report",
                 session_id=st.session_state.thread_id,
                 executed=ok,
-                metadata={"property_id": str(prop_info["id"])},
+                metadata={
+                    "property_id": current_prop_id,
+                    "has_booking": bool(active_booking),
+                    "resend": already_sent_for_prop,
+                },
             )
-            st.session_state["report_sent"] = ok
+            if ok:
+                if current_prop_id and current_prop_id not in sent_props:
+                    sent_props.append(current_prop_id)
+                st.session_state["report_sent"] = True
+                st.session_state["show_telegram_report_box"] = False
+                st.session_state["awaiting_chat_confirmation"] = None
             (st.success if ok else st.warning)(msg)
 
-def send_report_to_telegram(prop_info):
+
+def send_report_to_telegram(prop_info, booking_data=None):
     """بيبعت تقرير الشقة (ومعاه ميعاد المعاينة لو اتحجز) لتليجرام العميل. بيرجع (نجح؟, رسالة للعرض)"""
+    if st.session_state.get("model_degraded"):
+        return False, "⚠️ إرسال التقارير متوقف مؤقتاً بسبب عطل في نماذج الذكاء الاصطناعي، ولم يتم إرسال أي تقرير."
+
     chat_id = st.session_state.get("telegram_chat_id")
     if not chat_id:
         return False, "⚠️ اربط حسابك على تليجرام الأول (فوق) عشان التقرير يتبعتلك."
     refusal = blocked_action("send_property_report", st.session_state.get("thread_id"))   # R4.2.3
     if refusal:
         return False, refusal["error"]
+
+    current_prop_id = str(prop_info.get("id") or prop_info.get("property_id") or "")
+    candidate_booking = booking_data if isinstance(booking_data, dict) else st.session_state.get("booking_data")
+    effective_booking = None
+    if isinstance(candidate_booking, dict):
+        booking_prop_id = str(candidate_booking.get("property_id") or "")
+        if not booking_prop_id or not current_prop_id or booking_prop_id == current_prop_id:
+            effective_booking = candidate_booking
+
     res = send_property_report(
-        chat_id=chat_id, property_info=prop_info,
+        chat_id=chat_id,
+        property_info=prop_info,
         customer_name=st.session_state.get("customer_name") or "Valued Customer",
         installment_plan=st.session_state.get("installment_plan") if prop_info.get("deal_type") == "buy" else None,
-        booking_data=st.session_state.get("booking_data"))
-    # الرسالة من نتيجة الأداة بس: "اتبعت" مبتطلعش غير لو تليجرام رجّع success
+        booking_data=effective_booking,
+    )
     return res.get("success") is True, action_reply("telegram_report", res)
 
 
@@ -466,14 +603,20 @@ def render_chat_flow():
     if st.query_params.get("thread_id") != st.session_state.thread_id:
         st.query_params["thread_id"] = st.session_state.thread_id
 
+    def add_msg(role: str, content: str):
+        _append_chat_message(st.session_state.thread_id, role, content)
+
     if "messages" not in st.session_state:
         st.session_state.messages = _load_thread_messages(st.session_state.thread_id)
 
     if "browse_page" not in st.session_state:
         st.session_state.browse_page = 0
 
+    saved_ui = _load_ui_state(st.session_state.thread_id)
     if "show_checkout_page" not in st.session_state:
-        st.session_state.show_checkout_page = False
+        st.session_state.show_checkout_page = bool(saved_ui.get("show_checkout_page", False))
+    if "selected_property_id" not in st.session_state and saved_ui.get("selected_property_id") is not None:
+        st.session_state["selected_property_id"] = saved_ui.get("selected_property_id")
 
     config = build_graph_config(st.session_state.thread_id)
 
@@ -488,11 +631,11 @@ def render_chat_flow():
         if current_state.tasks and any(task.interrupts for task in current_state.tasks):
             interrupt_payload = current_state.tasks[0].interrupts[0].value
             if isinstance(interrupt_payload, dict) and interrupt_payload.get("message"):
-                st.session_state.messages.append({"role": "assistant", "content": interrupt_payload["message"]})
+                add_msg("assistant", interrupt_payload["message"])
             elif isinstance(interrupt_payload, str) and interrupt_payload:
-                st.session_state.messages.append({"role": "assistant", "content": interrupt_payload})
+                add_msg("assistant", interrupt_payload)
         elif graph_values.get("top_properties") or graph_values.get("macro_intent") == "general_browse":
-            st.session_state.messages.append({"role": "assistant", "content": results_reply(graph_values)})
+            add_msg("assistant", results_reply(graph_values))
 
     # ==================== 📱 الـ SIDEBAR ====================
     with st.sidebar:
@@ -522,6 +665,8 @@ def render_chat_flow():
                 if st.button("➕", help="بحث عقاري جديد", type="primary"):
                     new_tid = str(uuid.uuid4())
                     st.session_state.messages = []
+                    _save_thread_messages(new_tid, [])
+                    _save_ui_state(new_tid, {"show_checkout_page": False, "selected_property_id": None})
                     st.session_state.thread_id = new_tid
                     st.query_params["thread_id"] = new_tid
                     st.session_state.pop("_restored_notice", None)
@@ -530,7 +675,11 @@ def render_chat_flow():
                     st.session_state.pop("selected_property_id", None)
                     st.session_state.pop("booking_data", None)
                     st.session_state.pop("report_sent", None)
+                    st.session_state.pop("sent_report_property_ids", None)
+                    st.session_state.pop("show_telegram_report_box", None)
                     st.session_state.pop("show_furnish_page", None)
+                    st.session_state.pop("model_degraded", None)
+                    st.session_state.pop("fallback_properties", None)
                     st.session_state.show_installment_plan = False
                     st.rerun()
 
@@ -568,7 +717,7 @@ def render_chat_flow():
             except Exception as ex:
                 voice_text = ""
                 log.error("Voice transcription failed: %s", ex)
-                st.session_state.messages.append({"role": "assistant", "content": SAFE_ARABIC_CONTRACT_REPLY})
+                add_msg("assistant", SAFE_ARABIC_CONTRACT_REPLY)
         if voice_text:
             user_query, submit_button = voice_text, True
         else:
@@ -576,23 +725,25 @@ def render_chat_flow():
 
     # ==================== 🖥️ MAIN AREA ====================
     if submit_button and user_query:
-        st.session_state.messages.append({"role": "user", "content": user_query})
+        add_msg("user", user_query)
         st.session_state.show_checkout_page = False
+        _save_ui_state(st.session_state.thread_id, {"show_checkout_page": False})
         if st.session_state.get("awaiting_chat_confirmation") in ("booking", "telegram_report"):
             pending_action = st.session_state.get("awaiting_chat_confirmation")
             if not is_explicit_yes(user_query):
                 msg = "⚠️ لازم تأكدي الأول بكتابة «نعم» أو «yes» في الشات عشان نكمل التنفيذ."
-                st.session_state.messages.append({"role": "assistant", "content": msg})
+                add_msg("assistant", msg)
                 st.session_state.show_checkout_page = True
+                _save_ui_state(st.session_state.thread_id, {"show_checkout_page": True})
                 st.rerun()
 
             st.session_state["explicit_chat_confirmed_action"] = pending_action
             st.session_state["awaiting_chat_confirmation"] = None
             st.session_state.show_checkout_page = True
+            _save_ui_state(st.session_state.thread_id, {"show_checkout_page": True})
             msg = "✅ تم تسجيل تأكيدك، جاري إتمام العملية..."
-            st.session_state.messages.append({"role": "assistant", "content": msg})
+            add_msg("assistant", msg)
             st.rerun()
-
 
         # Guardrail: هجوم أو طلب بيانات عميل تاني أو كلام برّه العقارات بيترد عليه من غير ما يوصل للجراف.
         # بيتفحص مع آخر رسايل العميل اللي عدّت (هجمات على كذا رسالة، R4.2.1). وقت ما البوت مستني رد على سؤال
@@ -611,7 +762,7 @@ def render_chat_flow():
         st.session_state["guard_degraded"] = not actions_allowed(st.session_state.thread_id)
         if guard.blocked:
             log.info("guard blocked message (%s): %s", guard.category, user_query)
-            st.session_state.messages.append({"role": "assistant", "content": guard.reply})
+            add_msg("assistant", guard.reply)
             st.rerun()
         guard_history.append(user_query)
 
@@ -647,16 +798,36 @@ def render_chat_flow():
                     if not (isinstance(interrupt_payload, dict) and interrupt_payload.get("type") in ["property_selection", "general_browse"]):
                         interrupt_msg = str(interrupt_payload) if not isinstance(interrupt_payload, dict) else interrupt_payload.get("message", "")
                         if interrupt_msg:
-                            st.session_state.messages.append({"role": "assistant", "content": client_reply(interrupt_msg)})
+                            add_msg("assistant", client_reply(interrupt_msg))
                 else:
-                    reply = (updated_state.values.get("agent_response") if updated_state.values.get("guard_blocked")
-                             else results_reply(updated_state.values))
-                    st.session_state.messages.append({"role": "assistant", "content": client_reply(reply)})
+                    upd_vals = updated_state.values if hasattr(updated_state, "values") else {}
+                    if upd_vals.get("guard_blocked"):
+                        add_msg("assistant", client_reply(upd_vals.get("agent_response") or ""))
+                        st.rerun()
+                    if upd_vals.get("macro_intent") in ("general_browse", "search_by_reqs", "recommendation"):
+                        _reset_property_session_state(None, st.session_state.thread_id)
+                        try:
+                            the_Orchestrator.update_state(config, {
+                                "model_state": ModelState(),
+                                "selected_property_id": None,
+                            })
+                        except Exception as reset_ex:
+                            log.error("Failed to clear stale 3D state on new search: %s", reset_ex)
+                    add_msg("assistant", client_reply(results_reply(upd_vals)))
 
                 st.rerun()
             except Exception as ex:
                 log.error("Orchestrator stream error: %s", ex)
-                st.session_state.messages.append({"role": "assistant", "content": SAFE_ARABIC_CONTRACT_REPLY})
+                st.session_state["model_degraded"] = True
+                mark_checks(st.session_state.thread_id, ok=False)   # R4.2.3: الحجز والتقرير يتقفلوا في الـ backend كمان
+                fallback_props = _run_filter_only_search(user_query)
+                st.session_state["fallback_properties"] = fallback_props
+                count_note = (
+                    f"\n\nتم عرض {len(fallback_props)} عقاراً متاحاً عبر البحث بالخصائص فقط."
+                    if fallback_props
+                    else "\n\nلا توجد نتائج متاحة حالياً عبر البحث بالخصائص."
+                )
+                add_msg("assistant", f"{DEGRADED_NOTICE_AR}{count_note}")
                 st.rerun()
 
     def extract_all_properties():
@@ -668,6 +839,13 @@ def render_chat_flow():
         from_graph = graph_values.get("top_properties") or graph_values.get("properties") or graph_values.get("filtered_properties")
         if from_graph:
             return from_graph
+
+        # وقت عطل الموديلات (1.6): نرجّع نتايج الفلاتر المتاحة فوراً بدون الاعتماد على LLM
+        if st.session_state.get("model_degraded"):
+            cached = st.session_state.get("fallback_properties")
+            if cached:
+                return cached
+            return _run_filter_only_search()
 
         # كل الشقق بتتعرض في التصفح العام بس؛ البحث اللي ملوش نتايج بيفضل فاضي (مش بيعرض كل الداتا)
         if macro_intent != "general_browse":
@@ -687,12 +865,13 @@ def render_chat_flow():
     waiting_for_answer = has_interrupt and not (isinstance(interrupt_value, dict) and interrupt_value.get("properties"))
     model_state = graph_values.get("model_state")
 
-    propID = (
-        graph_values.get("selected_property_id") or
-        graph_values.get("property_id") or
-        graph_values.get("current_property_id") or
-        st.session_state.get("selected_property_id")
+    session_prop_id = st.session_state.get("selected_property_id")
+    graph_prop_id = (
+        graph_values.get("selected_property_id")
+        or graph_values.get("property_id")
+        or graph_values.get("current_property_id")
     )
+    propID = session_prop_id if session_prop_id not in (None, "") else graph_prop_id
 
     # ----------------------------------------------------
     # صفحة إكمال العملية (Checkout / Action Hub)
@@ -739,6 +918,7 @@ def render_chat_flow():
             back_from_checkout_button()
             return
         prop_info = report_info(current_prop, is_rent, DEPOSIT_MONTHS)
+        prop_info.setdefault("id", str(prop_field(current_prop, "property_id", "id", default=propID or "")))
 
         render_telegram_link()
         deliver_booking_report(prop_info)
@@ -753,13 +933,16 @@ def render_chat_flow():
 
         with col_btn2:
             if st.button("2- حجز موعد معاينة", use_container_width=True):
+                if _block_if_model_degraded("حجز موعد المعاينة"):
+                    st.session_state["show_booking_form"] = False
+                    return
                 cal_ok, cal_reason = is_google_calendar_configured()
                 cal_auth = is_google_calendar_authenticated()
                 if not cal_ok or not cal_auth:
                     st.session_state["calendar_needs_link"] = True
                     st.session_state["show_booking_form"] = False
                     chat_msg = "⚠️ تقويم Google Calendar مش مربوط بحسابك لسه. لازم تربطي الحساب الأول قبل حجز الموعد."
-                    st.session_state.messages.append({"role": "assistant", "content": chat_msg})
+                    add_msg("assistant", chat_msg)
                 else:
                     st.session_state["calendar_needs_link"] = False
                     st.session_state["show_booking_form"] = not st.session_state.get("show_booking_form", False)
@@ -773,7 +956,7 @@ def render_chat_flow():
                         st.success(f"✅ {auth_msg}")
                         st.session_state["calendar_needs_link"] = False
                         st.session_state["show_booking_form"] = True
-                        st.session_state.messages.append({"role": "assistant", "content": "✅ تم ربط Google Calendar بنجاح. تقدري دلوقتي تحددي الموعد وتأكدي بـ «نعم»."})
+                        add_msg("assistant", "✅ تم ربط Google Calendar بنجاح. تقدري دلوقتي تحددي الموعد وتأكدي بـ «نعم».")
                         st.rerun()
                     else:
                         st.error("❌ " + client_error("google calendar auth", auth_msg))
@@ -801,23 +984,28 @@ def render_chat_flow():
             effective_confirm = "نعم" if chat_confirmed else booking_confirm
 
             if st.button("تأكيد الحجز والإضافة للتقويم 🚀", type="primary") or chat_confirmed:
+                if _block_if_model_degraded("حجز موعد المعاينة"):
+                    st.session_state["show_booking_form"] = False
+                    return
                 if not is_explicit_yes(effective_confirm):
                     st.session_state["awaiting_chat_confirmation"] = "booking"
                     warn_txt = "⚠️ لازم تأكدي حجز الموعد الأول بكتابة «نعم» أو «yes» في الشات أو في خانة التأكيد قبل الإضافة للتقويم."
                     st.warning(warn_txt)
-                    st.session_state.messages.append({"role": "assistant", "content": warn_txt})
+                    add_msg("assistant", warn_txt)
                 else:
                     if not is_google_calendar_authenticated():
                         st.session_state["calendar_needs_link"] = True
                         st.session_state["show_booking_form"] = False
                         link_txt = "⚠️ حساب Google Calendar غير مربوط؛ اربطي الحساب الأول لإتمام الحجز."
                         st.error(link_txt)
-                        st.session_state.messages.append({"role": "assistant", "content": link_txt})
+                        add_msg("assistant", link_txt)
                     else:
                         if cust_name.strip():
                             st.session_state["customer_name"] = cust_name.strip()
                         register_name(cust_name)
                         with st.spinner("جاري إنشاء الموعد على Google Calendar..."):
+                            if _block_if_model_degraded("تأكيد وإضافة الموعد للتقويم"):
+                                return
                             res = confirmed_create_viewing_event(
                                 create_event_fn=create_viewing_event,
                                 confirmation_reply=effective_confirm,
@@ -833,7 +1021,7 @@ def render_chat_flow():
                             if res.get("success") is True:
                                 ok_msg = action_reply("booking", res)
                                 st.success(ok_msg)
-                                st.session_state.messages.append({"role": "assistant", "content": ok_msg})
+                                add_msg("assistant", ok_msg)
                                 if res.get("html_link"):
                                     st.markdown(f"[🔗 عرض الموعد في تقويم جوجل]({res.get('html_link')})")
                                 st.session_state["show_booking_form"] = False
@@ -849,14 +1037,14 @@ def render_chat_flow():
                                 }
                                 st.session_state["report_sent"] = False
                                 st.session_state["awaiting_chat_confirmation"] = "telegram_report"
-                                st.session_state.messages.append({
-                                    "role": "assistant",
-                                    "content": "📩 تم تسجيل الموعد. هل تؤكدي إرسال تقرير الشقة وتفاصيل الموعد على تليجرام؟ اكتبي «نعم» أو «yes».",
-                                })
+                                add_msg(
+                                    "assistant",
+                                    "📩 تم تسجيل الموعد. هل تؤكدي إرسال تقرير الشقة وتفاصيل الموعد على تليجرام؟ اكتبي «نعم» أو «yes».",
+                                )
                             else:
-                                err_msg = res.get("error") or action_reply("booking", res)
+                                err_msg = action_reply("booking", res)   # R4.2.5: خطأ الخدمة الخام مبيوصلش للعميل
                                 st.error(err_msg)
-                                st.session_state.messages.append({"role": "assistant", "content": f"❌ {err_msg}"})
+                                add_msg("assistant", f"❌ {err_msg}")
 
         if st.session_state.get("show_installment_plan", False):
             st.markdown("---")
@@ -881,6 +1069,7 @@ def render_chat_flow():
                 if st.button("اكمال العملية", key=f"furnish_checkout_{where}", use_container_width=True, type="primary"):
                     st.session_state["show_furnish_page"] = False
                     st.session_state.show_checkout_page = True
+                    _save_ui_state(st.session_state.thread_id, {"show_checkout_page": True, "selected_property_id": propID})
                     st.rerun()
 
         st.markdown("### 🛋️ فرش الشقة بعفشك")
@@ -905,7 +1094,11 @@ def render_chat_flow():
     # ----------------------------------------------------
     # 1. الأولوية القصوى: عرض الـ 3D Staging لو الجولة جاهزة
     # ----------------------------------------------------
-    elif model_state and getattr(model_state, "status", None) == "ready":
+    elif (
+        model_state
+        and getattr(model_state, "status", None) == "ready"
+        and not (macro_intent == "general_browse" and not st.session_state.get("selected_property_id"))
+    ):
         walkthrough_path = getattr(model_state, "walkthrough_path", None)
         glb_path = getattr(model_state, "glb_path", None)
 
@@ -948,15 +1141,12 @@ def render_chat_flow():
         with col_checkout:
             if st.button("اكمال العملية", use_container_width=True, type="primary"):
                 st.session_state.show_checkout_page = True
+                _save_ui_state(st.session_state.thread_id, {"show_checkout_page": True, "selected_property_id": propID})
                 st.rerun()
 
         with col_back_prop:
             if st.button("اختيار شقة أخرى", use_container_width=True):
-                st.session_state.pop("selected_property_id", None)
-                st.session_state.pop("show_furnish_page", None)
-                st.session_state.show_checkout_page = False
-                st.session_state.show_installment_plan = False
-                st.session_state.show_booking_form = False
+                _reset_property_session_state(None, st.session_state.thread_id)
                 st.session_state["force_property_selection"] = True
                 try:
                     the_Orchestrator.update_state(config, {
@@ -966,7 +1156,7 @@ def render_chat_flow():
                     })
                 except Exception as ex:
                     log.error("Failed to reset 3D state on property switch: %s", ex)
-                    st.session_state.messages.append({"role": "assistant", "content": SAFE_ARABIC_CONTRACT_REPLY})
+                    add_msg("assistant", SAFE_ARABIC_CONTRACT_REPLY)
 
                 st.rerun()
 
@@ -1012,7 +1202,7 @@ def render_chat_flow():
                 col_space, col_btn = st.columns([4, 1])
                 with col_btn:
                     if st.button("معاينة ثلاثية الأبعاد", key=f"sel_prop_{p_id}_{idx}", use_container_width=True):
-                        st.session_state["selected_property_id"] = p_id
+                        _reset_property_session_state(p_id, st.session_state.thread_id)
 
                         with st.spinner("جاري معالجة الاختيار وتوليد نموذج الـ 3D..."):
                             try:
@@ -1020,13 +1210,13 @@ def render_chat_flow():
                                 st.rerun()
                             except Exception as ex:
                                 log.error("open_property_3d error: %s", ex)
-                                st.session_state.messages.append({"role": "assistant", "content": SAFE_ARABIC_CONTRACT_REPLY})
+                                add_msg("assistant", SAFE_ARABIC_CONTRACT_REPLY)
                                 st.rerun()
 
     # ----------------------------------------------------
-    # 3. حالة الـ General Browse
+    # 3. حالة الـ General Browse (أو وضع عطل الموديلات مع وجود عقارات من الفلاتر)
     # ----------------------------------------------------
-    elif macro_intent == "general_browse":
+    elif macro_intent == "general_browse" or (st.session_state.get("model_degraded") and all_props):
         st.markdown("### كافة العقارات المتاحة للتصفح")
         if all_props:
             ITEMS_PER_PAGE = 6
@@ -1073,12 +1263,12 @@ def render_chat_flow():
                     if st.button("معاينة ثلاثية الأبعاد", key=f"gb_p_{global_idx}", use_container_width=True):
                         with st.spinner("جاري تجهيز جولة المعاينة..."):
                             try:
-                                st.session_state["selected_property_id"] = p_id
+                                _reset_property_session_state(p_id, st.session_state.thread_id)
                                 open_property_3d(the_Orchestrator, config, p_id)
                                 st.rerun()
                             except Exception as ex:
                                 log.error("general_browse open_property_3d error: %s", ex)
-                                st.session_state.messages.append({"role": "assistant", "content": SAFE_ARABIC_CONTRACT_REPLY})
+                                add_msg("assistant", SAFE_ARABIC_CONTRACT_REPLY)
                                 st.rerun()
 
             if total_pages > 1:

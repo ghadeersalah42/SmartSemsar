@@ -205,13 +205,16 @@ def input_node(state: AgentState) -> Dict[str, Any]:
             "error_message": "Please provide at least one input: a recorded call or text.",
         }
     safe_print(f"📥 Extracting requirements from Text: '{raw_text}' | Audio: {conversation_text is not None}")
-    req = extract_requirements(call_transcript=conversation_text, raw_text=raw_text)
-    raw_text, req = clarify_requirements(raw_text or conversation_text or "", req)
+    try:
+        req = extract_requirements(call_transcript=conversation_text, raw_text=raw_text)
+        raw_text, req = clarify_requirements(raw_text or conversation_text or "", req)
+    except Exception as exc:
+        safe_print(f"⚠️ Requirements extraction fallback triggered ({type(exc).__name__}).")
+        req = CustomerRequirements()
     # R4.2.6: مكالمة ثقتها قليلة (rec5 / rec9) أو رقم مالوش أصل: نقرا المواصفات للعميل قبل البحث
     asr_conf = call_asr_conf if call_asr_conf is not None else state.get("asr_confidence")
     raw_text, req, _ = confirm_requirements(raw_text, req, asr_conf)
     req = revalidate(req)
-    print("Here is reqs heereeeee")
 
     return {
         "user_req_text": raw_text,

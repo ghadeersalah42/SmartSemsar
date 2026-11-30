@@ -113,9 +113,17 @@ def supervisor_router_node(state: AgentState) -> dict:
         "general_browse",
         "request_sketch_upload",
     }
-    macro = result.macro_intent if result.macro_intent in valid_macro else "general_browse"
+    is_fallback = result.macro_intent not in valid_macro
+    macro = result.macro_intent if not is_fallback else "general_browse"
     raw_reply = getattr(result, "suggested_reply", None)
-    reply = raw_reply.strip() if isinstance(raw_reply, str) and raw_reply.strip() else "أهلاً بك! كيف يمكنني مساعدتك اليوم؟"
+    if is_fallback:
+        reply = (
+            "⚠️ نواجه حالياً مشكلة مؤقتة في نماذج الذكاء الاصطناعي، "
+            "وتم التحويل تلقائياً إلى التصفح والبحث بالخصائص المتاحة مع إيقاف أي إجراءات مؤقتاً."
+        )
+    else:
+        reply = raw_reply.strip() if isinstance(raw_reply, str) and raw_reply.strip() else "أهلاً بك! كيف يمكنني مساعدتك اليوم؟"
+
     # الموديل ميقدرش يحجز ولا يبعت: أي رد بيدعي كده بيتشال (No false claims of actions)
     reply = strip_unconfirmed_claims(reply)
     # Grounded replies: الموديل مبيشوفش الداتابيز، فميكتبش سعر ولا مساحة ولا أوض العميل مقالهاش
@@ -125,19 +133,14 @@ def supervisor_router_node(state: AgentState) -> dict:
     print(f"🎯 Detected Path: {macro}")
     safe_print(f"💡 Reason: {result.reasoning or 'Fallback / no reason provided'}")
 
-    if macro == "search_by_reqs":
-        return {
-            "macro_intent": macro,
-            "micro_intent": "new_search",
-            "agent_response": reply,
-            "quick_actions": DEFAULT_QUICK_ACTIONS,
-        }
-
-    return {
+    updates = {
         "macro_intent": macro,
         "agent_response": reply,
         "quick_actions": DEFAULT_QUICK_ACTIONS,
     }
+    if macro == "search_by_reqs":
+        updates["micro_intent"] = "new_search"
+    return updates
 
 
 def routing_node(state: AgentState) -> dict:

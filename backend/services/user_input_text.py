@@ -113,18 +113,40 @@ def build_user_prompt(call_transcript=None, raw_text=None) -> str:
 #     model="gemini-3.8-flash",
 #     temperature=0
 # )
+def _is_503_or_transient(exc: Exception) -> bool:
+    txt = f"{type(exc).__name__}: {exc}".lower()
+    return any(
+        k in txt
+        for k in (
+            "503",
+            "service unavailable",
+            "unavailable",
+            "overloaded",
+            "timeout",
+            "timed out",
+            "connection",
+            "rate limit",
+            "429",
+        )
+    )
+
+
 
 def _llm_json(messages) -> str:
-    """رد الموديل كـ JSON: Groq الأول (سريع ومفتاحه في .env)، ولو مش موجود أو فشل، Ollama على الجهاز
-    (SMARTSEMSAR_OLLAMA_MODEL لو حابة تغيري الموديل المتسطب)"""
+    """رد الموديل كـ JSON: Groq الأول -> Gemini كـ backup -> Ollama المحلي كآخر مسار."""
     import os
+
+    # 1) Primary: Groq
     if os.getenv("GROQ_API_KEY"):
         try:
             from groq import Groq
             client = Groq(timeout=DEFAULT_LLM_TIMEOUT_SEC)
             response = client.chat.completions.create(
                 model=model("intake_extraction"),
-                messages=messages, response_format={"type": "json_object"}, temperature=0)
+                messages=messages,
+                response_format={"type": "json_object"},
+                temperature=0,
+            )
             return response.choices[0].message.content
         except Exception as e:
             try:
@@ -133,16 +155,50 @@ def _llm_json(messages) -> str:
                     stage_name="input_extraction",
                     failed_model=model("intake_extraction"),
                     error=e,
-                    next_model=f"ollama/{model('intake_local')}",
+                    next_model=f"gemini/{model('intake_backup')}",
                 )
             except Exception:
                 pass
-            print(f"Groq extraction failed, using Ollama: {e}")
-    response = ollama.chat(
-        model=model("intake_local"),
-        format="json", messages=messages, options={"temperature": 0})
-    return response["message"]["content"]
+            print(f"Groq extraction failed ({type(e).__name__}), trying Gemini backup...")
 
+    # 2) Backup: Gemini (handles 503 / transient errors)
+    gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    if gemini_key:
+        try:
+            from langchain_google_genai import ChatGoogleGenerativeAI
+            gem_model = model("intake_backup")   # config/ai_config.yaml
+            gem = ChatGoogleGenerativeAI(model=gem_model, google_api_key=gemini_key, temperature=0)
+            lc_msgs = []
+            for m in messages:
+                role = m.get("role")
+                content = m.get("content", "")
+                if role == "system":
+                    lc_msgs.append(SystemMessage(content=content))
+                elif role == "assistant":
+                    lc_msgs.append(SystemMessage(content=f"[Previous invalid output]: {content}"))
+                else:
+                    lc_msgs.append(HumanMessage(content=content))
+            resp = gem.invoke(lc_msgs)
+            return resp.content if hasattr(resp, "content") else str(resp)
+        except Exception as gem_err:
+            print(
+                f"Gemini extraction failed (503_or_transient={_is_503_or_transient(gem_err)}, "
+                f"err={type(gem_err).__name__}), falling back to Ollama..."
+            )
+
+    # 3) Local fallback: Ollama
+    try:
+        response = ollama.chat(
+            model=model("intake_local"),
+            format="json",
+            messages=messages,
+            options={"temperature": 0},
+        )
+        return response["message"]["content"]
+    except Exception as ollama_err:
+        print(f"All extraction LLMs failed ({type(ollama_err).__name__}); using safe empty JSON.")
+        return "{}"
+    
 
 _PPM_NUM = r"(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)"
 _PPM_UNIT = r"\s*(مليون|ملايين|million|ألف|الف|آلاف|الاف|alf|k)?"
@@ -218,12 +274,15 @@ def extract_requirements(call_transcript=None, raw_text=None) -> CustomerRequire
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": build_user_prompt(call_transcript, raw_text)},
     ]
-    raw_content = _llm_json(messages)
+    try:
+        raw_content = _llm_json(messages)
+    except Exception as err:
+        print(f"Extraction LLM invocation error ({type(err).__name__}); using safe fallback.")
+        return _safe_requirements_fallback()
 
     try:
         return _parse_requirements_payload(raw_content, full_text)
     except Exception as first_err:
-        # محاولة repair واحدة فقط
         repair_messages = messages + [
             {"role": "assistant", "content": str(raw_content)[:1200]},
             {
@@ -239,7 +298,6 @@ def extract_requirements(call_transcript=None, raw_text=None) -> CustomerRequire
             return _parse_requirements_payload(repaired_content, full_text)
         except Exception:
             return _safe_requirements_fallback()
-
 
 # def extract_requirements(call_transcript=None, raw_text=None) -> CustomerRequirements:
 #     user_prompt = build_user_prompt(call_transcript, raw_text)

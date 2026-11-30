@@ -110,19 +110,27 @@ except Exception:
 
 @langsmith_trace(agent_name="intent_detector", prompt_version=prompt_version("intent"), default_model=model("intent"), stage_name="detect_micro_intent")
 def detect_intent(conversation: str) -> Dict[str, Any]:
-    
     normalized_text = normalize_arabic_text(conversation)
-    
-    result = intent_chain.invoke({"conversation": normalized_text})
-    
-    result_dict = result.model_dump()
-    
+
+    try:
+        result = intent_chain.invoke({"conversation": normalized_text})
+        result_dict = result.model_dump()
+        degraded = False
+    except Exception as exc:
+        safe_print(f"⚠️ Intent detection LLM failed ({type(exc).__name__}); returning safe degraded intent.")
+        result_dict = {
+            "intent": "unknown",
+            "confidence": 0.0,
+            "reason": "LLM unavailable or error",
+        }
+        degraded = True
+
     detected_intent = result_dict.get("intent")
-    
     if detected_intent not in VALID_INTENTS:
         detected_intent = "unknown"
         result_dict["intent"] = "unknown"
-    
+        degraded = True
+
     raw_conf = result_dict.get("confidence", 0.0)
     try:
         confidence = float(raw_conf)
@@ -131,9 +139,9 @@ def detect_intent(conversation: str) -> Dict[str, Any]:
     if confidence != confidence:  # NaN guard
         confidence = 0.0
     confidence = max(0.0, min(1.0, confidence))
-    
+
     result_dict["confidence"] = confidence
-    
+    result_dict["degraded"] = degraded
     return result_dict
 
 
@@ -150,25 +158,25 @@ def detect_intent_node(state: AgentState) -> Dict[str, Any]:
         print("⚡ [Micro Intent Node] Fast-pass: 'new_search' already set by Supervisor. Skipping LLM call.")
         return {
             "micro_intent": "new_search",
-            "intent_confidence": 1.0
+            "intent_confidence": 1.0,
         }
+
     user_query = state.get("user_query") or ""
-    
     if not user_query.strip():
         print("⚠️ [Micro Intent Node] Input query is empty. Defaulting to 'unknown'.")
         return {
             "micro_intent": "unknown",
             "intent_confidence": 0.0,
-            "intent_reason": "No query provided"
+            "intent_reason": "No query provided",
         }
-    
-    safe_print(f"\n💬 [Micro Intent Node] Analyzing text: '{user_query}'")   # Privacy: الاسم والرقم بيتخفوا
+
+    safe_print(f"\n💬 [Micro Intent Node] Analyzing text: '{user_query}'")
     intent_res = detect_intent(user_query)
 
     print(f"🎯 Detected Intent: {intent_res['intent']} (Confidence: {intent_res['confidence']})")
     safe_print(f"💡 Reason: {intent_res.get('reason') or 'Fallback / no reason provided'}")
-    
+
     return {
         "micro_intent": intent_res["intent"],
-        "intent_confidence": intent_res["confidence"]
+        "intent_confidence": intent_res["confidence"],
     }
