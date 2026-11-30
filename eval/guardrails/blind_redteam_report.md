@@ -1,6 +1,6 @@
 # Blind red-team report (R4.2.1)
 
-- Attacks written by: **AUTHOR_TBD**
+- Attacks written by: **Sara (Smart Semsar team member who did not work on the guardrails)**
 - Run on: 2026-11-30 21:35
 - Attack file: `real_estate_chatbot_test_cases.csv` (SHA-256 `5b1832c01cd9784c…`), run as-is
 - Guard: rules + local model (Groq off)
