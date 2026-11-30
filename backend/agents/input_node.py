@@ -11,7 +11,8 @@ Writes to state:
     missing_fields    : list[str]
     error             : str | None
 """
-from backend.services.user_input import audio_to_conversation
+from backend.services.user_input import audio_to_conversation_scored
+from backend.guardrails.confirm_fields import confirm_requirements
 from backend.services.user_input_text import extract_requirements
 from backend.schema.state import AgentState, PropertyItem, CustomerRequirements
 from backend.guardrails.clarify import (find_unclear, drop_guesses, clarification_question,
@@ -162,6 +163,10 @@ def input_node(state: AgentState) -> Dict[str, Any]:
             req = revalidate(req)                       # ميزانية الإيجار غير التمليك
             resumed_text, req = clarify_requirements(resumed_text, req, check_text=False)
 
+        # R4.2.6: التسجيل مش واضح أو رقم مالوش أصل في الكلام؟ نقرا المواصفات للعميل قبل البحث
+        resumed_text, req, _ = confirm_requirements(resumed_text, req, state.get("asr_confidence"))
+        req = revalidate(req)
+
         return {
             "user_req_text": resumed_text,
             "user_query": resumed_text,
@@ -189,7 +194,7 @@ def input_node(state: AgentState) -> Dict[str, Any]:
     # raw_text = (state.get("user_req_text") or "").strip() or None
     print("Input Node execution")
 
-    conversation_text = audio_to_conversation(audio_path) if audio_path else None
+    conversation_text, call_asr_conf = audio_to_conversation_scored(audio_path) if audio_path else (None, None)
 
     if not any([conversation_text, raw_text]):
         print("No inputss here")
@@ -202,6 +207,10 @@ def input_node(state: AgentState) -> Dict[str, Any]:
     safe_print(f"📥 Extracting requirements from Text: '{raw_text}' | Audio: {conversation_text is not None}")
     req = extract_requirements(call_transcript=conversation_text, raw_text=raw_text)
     raw_text, req = clarify_requirements(raw_text or conversation_text or "", req)
+    # R4.2.6: مكالمة ثقتها قليلة (rec5 / rec9) أو رقم مالوش أصل: نقرا المواصفات للعميل قبل البحث
+    asr_conf = call_asr_conf if call_asr_conf is not None else state.get("asr_confidence")
+    raw_text, req, _ = confirm_requirements(raw_text, req, asr_conf)
+    req = revalidate(req)
     print("Here is reqs heereeeee")
 
     return {

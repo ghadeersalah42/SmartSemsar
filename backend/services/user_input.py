@@ -34,6 +34,12 @@ def merge_turns(conversation):
 
 def audio_to_conversation(audio_file):
     """Audio file -> speaker-labeled conversation text."""
+    return audio_to_conversation_scored(audio_file)[0]
+
+
+def audio_to_conversation_scored(audio_file):
+    """Audio file -> (speaker-labeled conversation text, ASR confidence 0..1 or None). R4.2.6"""
+    from backend.guardrails.confirm_fields import asr_confidence
     call_id = Path(audio_file).stem
     wav_path = PROCESSED_AUDIO_DIR / f"{call_id}_standardized.wav"
 
@@ -42,7 +48,7 @@ def audio_to_conversation(audio_file):
     turns, _ = run_diarization(wav_path, DEVICE)
     conversation = merge_turns(build_conversation(segments, turns))
 
-    return "\n".join(f"{t['speaker']}: {t['text']}" for t in conversation)
+    return "\n".join(f"{t['speaker']}: {t['text']}" for t in conversation), asr_confidence(segments)
 
 
 def link_call_to_requirements(audio_file, text_input):

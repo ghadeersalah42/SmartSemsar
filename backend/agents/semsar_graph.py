@@ -15,7 +15,9 @@ from backend.guardrails.pii import install_langsmith_masking
 install_langsmith_masking()      # أرقام التليفونات والأسامي بتتخفي قبل ما أي trace يتبعت لـ LangSmith
 
 from backend.schema.contracts import DEFAULT_RECURSION_LIMIT, GraphStateModel
+from backend.agents.input_guard_node import route_after_guard
 from backend.schema.node_contracts import (
+    guarded_input_guard,
     guarded_supervisor_router,
     guarded_detect_intent,
     guarded_input_node,
@@ -57,6 +59,7 @@ def _route_after_staging(state: GraphStateModel) -> str:
 
 builder = StateGraph(GraphStateModel)
 
+builder.add_node("input_guard", guarded_input_guard)            # R4.2: كل رسالة جديدة بتتفحص هنا الأول
 builder.add_node("supervisor_router", guarded_supervisor_router)
 builder.add_node("detect_micro_intent", guarded_detect_intent)
 builder.add_node("input_extraction", guarded_input_node)
@@ -66,7 +69,9 @@ builder.add_node("sketch_to_svg", guarded_sketch_to_svg)
 builder.add_node("staging_3d", guarded_staging_3d)
 builder.add_node("routing", guarded_routing_node)
 builder.add_node("furniture", guarded_furniture)
-builder.add_edge(START, "supervisor_router")
+builder.add_edge(START, "input_guard")
+builder.add_conditional_edges("input_guard", route_after_guard,
+                              {"blocked": END, "continue": "supervisor_router"})
 
 
 def route_macro_intent(state: GraphStateModel) -> str:

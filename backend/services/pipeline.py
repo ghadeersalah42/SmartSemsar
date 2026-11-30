@@ -248,6 +248,7 @@ def transcribe(wav_path, device):
             "end": round(s.end, 3),
             "text": original,
             "normalized_text": normalize_arabic_text(original),
+            "avg_logprob": round(float(getattr(s, "avg_logprob", 0.0)), 4),   # R4.2.6: confirm when unsure
         })
     full_text = " ".join(x["normalized_text"] for x in result).strip()
     return info, result, full_text

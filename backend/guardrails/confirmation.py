@@ -125,7 +125,11 @@ def confirmed_create_viewing_event(
     session_id: str = "default",
     **event_kwargs,
 ) -> dict:
-    """لا ينفذ create_viewing_event إلا بعد موافقة صريحة من العميل."""
+    """لا ينفذ create_viewing_event إلا بعد موافقة صريحة من العميل، ولو فحوصات الأمان شغالة (R4.2.3)."""
+    from backend.guardrails.safety_gate import blocked_action
+    refusal = blocked_action("book_viewing", session_id)
+    if refusal:
+        return refusal
     if not is_explicit_yes(confirmation_reply):
         record_action_execution(
             action_name="book_viewing",

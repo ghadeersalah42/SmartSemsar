@@ -17,7 +17,7 @@ from typing import List, Optional
 from dotenv import load_dotenv, find_dotenv
 from pathlib import Path
 from backend.guardrails.actions import strip_unconfirmed_claims
-from backend.guardrails.grounding import strip_ungrounded_numbers
+from backend.guardrails.grounding import ground_free_text
 from backend.agents.structured_llm import structured_llm
 from backend.guardrails.pii import safe_print
 from backend.ai_config import model, prompt
@@ -119,7 +119,8 @@ def supervisor_router_node(state: AgentState) -> dict:
     # الموديل ميقدرش يحجز ولا يبعت: أي رد بيدعي كده بيتشال (No false claims of actions)
     reply = strip_unconfirmed_claims(reply)
     # Grounded replies: الموديل مبيشوفش الداتابيز، فميكتبش سعر ولا مساحة ولا أوض العميل مقالهاش
-    reply = strip_ungrounded_numbers(reply, user_query)
+    # R4.2.4: الجملة اللي فيها كمبوند أو تاريخ العميل مقالهوش بتتشال كمان
+    reply = ground_free_text(reply, user_query)
 
     print(f"🎯 Detected Path: {macro}")
     safe_print(f"💡 Reason: {result.reasoning or 'Fallback / no reason provided'}")

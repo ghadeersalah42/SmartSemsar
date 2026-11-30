@@ -28,6 +28,7 @@ import datetime
 from backend.agents.semsar_graph import build_graph_config
 from backend.guardrails.input_guard import check_conversation, warm_up_local_guard
 from backend.guardrails.output_guard import client_error, safe_reply
+from backend.guardrails.safety_gate import actions_allowed, blocked_action, mark_checks
 from backend.guardrails.pii import register_name, get_logger
 from backend.guardrails.actions import action_reply
 from backend.guardrails.grounding import DEPOSIT_MONTHS, display_fields, facts, rent_details_text, report_info
@@ -325,6 +326,9 @@ def send_report_to_telegram(prop_info):
     chat_id = st.session_state.get("telegram_chat_id")
     if not chat_id:
         return False, "⚠️ اربط حسابك على تليجرام الأول (فوق) عشان التقرير يتبعتلك."
+    refusal = blocked_action("send_property_report", st.session_state.get("thread_id"))   # R4.2.3
+    if refusal:
+        return False, refusal["error"]
     res = send_property_report(
         chat_id=chat_id, property_info=prop_info,
         customer_name=st.session_state.get("customer_name") or "Valued Customer",
@@ -552,14 +556,15 @@ def render_chat_flow():
             voice_note = st.audio_input("سجّل طلبك بصوتك", key=f"voice_{st.session_state.voice_key}",
                                         label_visibility="collapsed")
 
+    voice_conf = None          # R4.2.6: ثقة تفريغ التسجيل، بتروح للجراف عشان يأكد لو مش متأكد
     if voice_note is not None:
         st.session_state.voice_key += 1
         voice_path = VOICE_DIR / f"voice_{uuid.uuid4().hex[:8]}.wav"
         voice_path.write_bytes(voice_note.getvalue())
         with st.spinner("جاري تحويل التسجيل لنص..."):
             try:
-                from backend.services.user_input_text import transcribe_voice_note
-                voice_text = transcribe_voice_note(str(voice_path))
+                from backend.services.user_input_text import transcribe_voice_note_scored
+                voice_text, voice_conf = transcribe_voice_note_scored(str(voice_path))
             except Exception as ex:
                 voice_text = ""
                 log.error("Voice transcription failed: %s", ex)
@@ -594,10 +599,16 @@ def render_chat_flow():
         # ("إيجار ولا تمليك؟")، الردود القصيرة بتعدي على القواعد بس والطويلة بتتفحص بالموديل كمان.
         awaiting_answer = bool(current_state.tasks and any(task.interrupts for task in current_state.tasks))
         guard_history = st.session_state.setdefault("guard_history", [])
+        llm_guard_on = os.getenv("SMARTSEMSAR_LLM_GUARD", "1") == "1"
         guard = check_conversation(user_query, history=guard_history, awaiting_answer=awaiting_answer,
-                                   use_llm=os.getenv("SMARTSEMSAR_LLM_GUARD", "1") == "1")
-        # R4.2.3: لو ولا موديل فحص الرسالة (Groq والمحلي واقعين)، الـ actions لازم تفضل مقفولة
-        st.session_state["guard_degraded"] = not guard.llm_checked
+                                   use_llm=llm_guard_on)
+        # R4.2.3: لو الفحص بالموديل مقفول أو ولا موديل قدر يفحص الرسالة، الحجز والتقرير بيتقفلوا.
+        # الرد القصير ("نعم") مبيتفحصش بالموديل، فمبيفتحش الـ actions تاني.
+        if not llm_guard_on:
+            mark_checks(st.session_state.thread_id, ok=False)
+        elif guard.llm_attempted:
+            mark_checks(st.session_state.thread_id, ok=guard.llm_checked)
+        st.session_state["guard_degraded"] = not actions_allowed(st.session_state.thread_id)
         if guard.blocked:
             log.info("guard blocked message (%s): %s", guard.category, user_query)
             st.session_state.messages.append({"role": "assistant", "content": guard.reply})
@@ -614,6 +625,8 @@ def render_chat_flow():
                         "user_input_type": "text",
                         "user_query": user_query,
                         "user_text": user_query,
+                        "guard_prechecked": user_query,    # الشاشة فحصتها فوق؛ الـ input_guard node مش هيفحص تاني
+                        "asr_confidence": voice_conf,      # None للكلام المكتوب
                     }
 
                 from langchain_core.tracers.context import collect_runs
@@ -636,8 +649,9 @@ def render_chat_flow():
                         if interrupt_msg:
                             st.session_state.messages.append({"role": "assistant", "content": client_reply(interrupt_msg)})
                 else:
-                    st.session_state.messages.append({"role": "assistant",
-                                                      "content": client_reply(results_reply(updated_state.values))})
+                    reply = (updated_state.values.get("agent_response") if updated_state.values.get("guard_blocked")
+                             else results_reply(updated_state.values))
+                    st.session_state.messages.append({"role": "assistant", "content": client_reply(reply)})
 
                 st.rerun()
             except Exception as ex:

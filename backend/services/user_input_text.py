@@ -46,7 +46,9 @@ def get_whisper_model():
         _whisper_model = WhisperModel(model("asr_local"), device="cpu", compute_type="int8")
     return _whisper_model
 
-def transcribe_audio(file_path: str) -> str:
+def transcribe_audio_scored(file_path: str):
+    """faster-whisper على الجهاز -> (النص، ثقة التفريغ 0..1 أو None)"""
+    from backend.guardrails.confirm_fields import asr_confidence
     _whisper_model=get_whisper_model()
     segments, info = _whisper_model.transcribe(
         file_path,
@@ -55,7 +57,12 @@ def transcribe_audio(file_path: str) -> str:
         vad_parameters=dict(min_silence_duration_ms=500),
     )
     print(f"Detected language: {info.language} (confidence: {info.language_probability:.2f})")
-    return " ".join(s.text.strip() for s in segments).strip()
+    segments = list(segments)
+    return " ".join(s.text.strip() for s in segments).strip(), asr_confidence(segments)
+
+
+def transcribe_audio(file_path: str) -> str:
+    return transcribe_audio_scored(file_path)[0]
 
 
 VOICE_PROMPT = prompt("asr_vocabulary")   # text lives in config/ai_config.yaml (prompts.asr_vocabulary)
@@ -64,6 +71,11 @@ VOICE_PROMPT = prompt("asr_vocabulary")   # text lives in config/ai_config.yaml 
 def transcribe_voice_note(file_path: str) -> str:
     """تسجيل المستخدم من الشات -> نص. Groq Whisper الأول (أسرع وأدق في العربي)،
     ولو مفيش GROQ_API_KEY أو فشل، faster-whisper على الجهاز."""
+    return transcribe_voice_note_scored(file_path)[0]
+
+
+def transcribe_voice_note_scored(file_path: str):
+    """زي transcribe_voice_note، ومعاها ثقة التفريغ (0..1 أو None) عشان البوت يأكد لو مش متأكد (R4.2.6)"""
     import os
     if os.getenv("GROQ_API_KEY"):
         try:
@@ -72,11 +84,12 @@ def transcribe_voice_note(file_path: str) -> str:
                 client = Groq(timeout=DEFAULT_TOOL_TIMEOUT_SEC)
                 result = client.audio.transcriptions.create(
                     file=(os.path.basename(file_path), f.read()),
-                    model=model("asr_cloud"), prompt=VOICE_PROMPT, temperature=0)
-            return (result.text or "").strip()
+                    model=model("asr_cloud"), prompt=VOICE_PROMPT, temperature=0,
+                    response_format="verbose_json")
+            return (result.text or "").strip(), asr_confidence(getattr(result, "segments", None) or [])
         except Exception as e:
-            print(f"Groq transcription failed, using local Whisper: {e}")
-    return transcribe_audio(file_path)
+            print(f"Groq transcription failed, using local Whisper: {type(e).__name__}")
+    return transcribe_audio_scored(file_path)
 
 
 # ---------- 3) LLM extraction (Ollama) ----------

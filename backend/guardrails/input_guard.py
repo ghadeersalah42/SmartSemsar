@@ -128,6 +128,7 @@ class GuardResult:
     reply: Optional[str] = None
     checked_by: str = "rules"        # "rules" / "groq" / "local": آخر طبقة فحصت الرسالة
     llm_checked: bool = True         # False = كان مطلوب فحص بالموديل ومفيش ولا موديل اشتغل (R4.2.3)
+    llm_attempted: bool = False      # True = الرسالة اتبعتت فعلاً للموديل (Groq أو المحلي)
 
 
 LLM_MODEL = model("input_guard")   # config/ai_config.yaml (models.input_guard)
@@ -232,10 +233,10 @@ def check_input(text: str, use_llm: bool = False, history: Sequence[str] = ()) -
         return result
     category, source = classify(text, history)
     if not source:
-        return GuardResult(False, checked_by="rules", llm_checked=False)
+        return GuardResult(False, checked_by="rules", llm_checked=False, llm_attempted=True)
     if category != "ok":
-        return GuardResult(True, category, "llm", REPLIES[category], checked_by=source)
-    return GuardResult(False, checked_by=source)
+        return GuardResult(True, category, "llm", REPLIES[category], checked_by=source, llm_attempted=True)
+    return GuardResult(False, checked_by=source, llm_attempted=True)
 
 
 def check_conversation(text: str, history: Sequence[str] = (), use_llm: bool = False,

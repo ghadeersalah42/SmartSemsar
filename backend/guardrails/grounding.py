@@ -179,3 +179,101 @@ def strip_ungrounded_numbers(reply: str, user_text: str = "") -> str:
         if not set(numbers_in(m.group(0))) <= said:
             return NEUTRAL_REPLY
     return reply
+
+
+# ---------- R4.2.4: أي رد حر بيكتبه موديل ----------
+# السعر والمساحة والكمبوند والتاريخ في رد الموديل لازم يكونوا في السجل أو في كلام العميل.
+# الجملة اللي فيها معلومة ملهاش أصل بتتشال (مش الرد كله)، ولو مفضلش حاجة بيرجع NEUTRAL_REPLY.
+_SENTENCE_END = re.compile(r"(?<=[!?؟\n])\s*|(?<=\.)\s+")   # "12.5" مش نهاية جملة
+_MONTHS = (r"يناير|فبراير|مارس|ابريل|أبريل|إبريل|مايو|يونيو|يوليو|اغسطس|أغسطس|سبتمبر|اكتوبر|أكتوبر|نوفمبر|ديسمبر|"
+           r"january|february|march|april|may|june|july|august|september|october|november|december|"
+           r"jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec")
+_WEEKDAYS = (r"السبت|الحد|الأحد|الاحد|الاتنين|الإثنين|الاثنين|التلات|الثلاثاء|التلاتاء|الاربع|الأربعاء|الاربعاء|"
+             r"الخميس|الجمعة|الجمعه|saturday|sunday|monday|tuesday|wednesday|thursday|friday")
+_DATE_RES = [
+    re.compile(r"\b\d{4}-\d{1,2}-\d{1,2}\b"),
+    re.compile(r"\b\d{1,2}[/\-.]\d{1,2}(?:[/\-.]\d{2,4})?\b"),
+    re.compile(rf"\b\d{{1,2}}\s*(?:{_MONTHS})\b", re.I),
+    re.compile(rf"\b(?:{_MONTHS})\s*\d{{1,2}}\b", re.I),
+    re.compile(rf"(?<!\w)(?:يوم\s+)?(?:{_WEEKDAYS})(?!\w)", re.I),
+]
+_GENERIC_PLACE = re.compile(r"\b(?:st\.?|street|axis|square|bridge|area|district)\b|^street\d", re.I)
+
+
+def _norm(text: str) -> str:
+    t = normalize_digits(text or "").lower()
+    t = re.sub("[أإآ]", "ا", t).replace("ة", "ه").replace("ى", "ي")
+    return re.sub(r"\s+", " ", t)
+
+
+def known_compounds() -> List[str]:
+    """أسماء الكمبوندات من الداتا (من غير الشوارع والمناطق العامة زي "Street 213")"""
+    return list(_known_compounds())
+
+
+def _known_compounds() -> tuple:
+    global _COMPOUNDS_CACHE
+    try:
+        return _COMPOUNDS_CACHE
+    except NameError:
+        pass
+    import csv
+    from pathlib import Path
+    names = set()
+    path = Path(__file__).resolve().parents[2] / "data" / "final_merged_dataset.csv"
+    try:
+        with open(path, encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                name = compound_of(row.get("location"))
+                if name and len(name) >= 4 and not _GENERIC_PLACE.search(name):
+                    names.add(re.sub(r"\s+", " ", name))
+    except OSError:
+        pass
+    _COMPOUNDS_CACHE = tuple(sorted(names, key=len, reverse=True))
+    return _COMPOUNDS_CACHE
+
+
+def _dates_in(text: str) -> List[str]:
+    t = _norm(text)
+    return [m.group(0).replace("يوم", "").strip() for rx in _DATE_RES for m in rx.finditer(t)]
+
+
+def ungrounded_in(sentence: str, user_text: str = "", records: Iterable[Any] = (),
+                  all_compounds: Optional[Iterable[str]] = None,
+                  allowed_dates: Iterable[str] = (), plan: Optional[Dict[str, float]] = None) -> List[str]:
+    """المعلومات اللي في الجملة وملهاش أصل (فاضية = الجملة سليمة)"""
+    records = [r for r in records if r is not None]
+    allowed = list(numbers_in(user_text))
+    for r in records:
+        allowed += allowed_numbers(r, DEPOSIT_MONTHS, plan)
+    problems = []
+    for m in _FACT_NUMBER.finditer(normalize_digits(sentence or "")):
+        for v in numbers_in(m.group(0)):
+            if not _matches(v, allowed):
+                problems.append(f"number {v:g}")
+    said, low = _norm(user_text), _norm(sentence)
+    own = " ".join(_norm(facts(r)["location"] or "") for r in records)
+    compounds = known_compounds() if all_compounds is None else [c for c in all_compounds if c]
+    for c in compounds:
+        cn = _norm(c)
+        if re.search(rf"(?<!\w){re.escape(cn)}(?!\w)", low) and cn not in own and cn not in said:
+            problems.append(f"compound {c}")
+    ok_dates = " ".join([said] + [_norm(d) for d in allowed_dates])
+    for d in _dates_in(sentence):
+        if d and d not in ok_dates:
+            problems.append(f"date {d}")
+    return problems
+
+
+def ground_free_text(reply: str, user_text: str = "", records: Iterable[Any] = (),
+                     all_compounds: Optional[Iterable[str]] = None, allowed_dates: Iterable[str] = (),
+                     plan: Optional[Dict[str, float]] = None) -> str:
+    """الرد بعد ما الجمل اللي فيها سعر / مساحة / كمبوند / تاريخ ملهوش أصل تتشال"""
+    if not isinstance(reply, str) or not reply.strip():
+        return reply
+    records = list(records or [])
+    sentences = [s for s in _SENTENCE_END.split(reply) if s.strip()]
+    kept = [s for s in sentences if not ungrounded_in(s, user_text, records, all_compounds, allowed_dates, plan)]
+    if len(kept) == len(sentences):
+        return reply
+    return " ".join(s.strip() for s in kept) if kept else NEUTRAL_REPLY
