@@ -1,0 +1,43 @@
+name: LangSmith R4.4 Evaluation Gates CI/CD
+
+on:
+  push:
+    paths:
+      - 'config/ai_config.yaml'
+      - 'langsmith_ops/prompts/**'
+      - 'backend/agents/**'
+      - 'backend/guardrails/**'
+  pull_request:
+    paths:
+      - 'config/ai_config.yaml'
+      - 'langsmith_ops/prompts/**'
+      - 'backend/agents/**'
+      - 'backend/guardrails/**'
+
+jobs:
+  evaluate-r4-gates:
+    name: Run R4.4.5 Evaluation Gates (6 Golden Sets)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Install Dependencies
+        run: |
+          pip install --upgrade pip
+          pip install langsmith tabulate pydantic pyyaml python-dotenv
+
+      - name: Run R4.4 Observability & Evaluation Gate Tests
+        env:
+          LANGCHAIN_TRACING_V2: "true"
+          LANGCHAIN_API_KEY: ${{ secrets.LANGCHAIN_API_KEY }}
+          LANGCHAIN_PROJECT: "smart-semsar"
+        run: |
+          python -m unittest tests/test_r4_observability.py tests/test_day4_5_observability.py tests/test_langsmith_llmops.py
+          python run_r4_observability_demo.py --gate-only

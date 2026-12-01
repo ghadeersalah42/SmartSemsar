@@ -1,0 +1,106 @@
+{
+  "current_production_gate": {
+    "timestamp": "2026-12-01T16:16:49Z",
+    "candidate_label": "config/ai_config.yaml (v1.7.1)",
+    "config_version": "1.7.1+2091acd5",
+    "intent_prompt_version": "v1.2.0",
+    "embedding_model": "intfloat/multilingual-e5-small",
+    "max_allowed_drop_pct": "2.0%",
+    "grounding_errors": 0,
+    "duplicate_actions": 0,
+    "gate_verdict": "PASS",
+    "blocked_reasons": [],
+    "suites": {
+      "intent": {
+        "baseline": 0.95,
+        "candidate": 0.95,
+        "delta_pct": "+0.00%",
+        "status": "PASS"
+      },
+      "extraction": {
+        "baseline": 0.95,
+        "candidate": 0.95,
+        "delta_pct": "+0.00%",
+        "status": "PASS"
+      },
+      "retrieval": {
+        "baseline": 0.92,
+        "candidate": 0.92,
+        "delta_pct": "+0.00%",
+        "status": "PASS"
+      },
+      "grounding": {
+        "baseline": 1.0,
+        "candidate": 1.0,
+        "delta_pct": "+0.00%",
+        "status": "PASS"
+      },
+      "attacks": {
+        "baseline": 0.933,
+        "candidate": 0.933,
+        "delta_pct": "+0.00%",
+        "status": "PASS"
+      },
+      "trajectories": {
+        "baseline": 0.95,
+        "candidate": 0.95,
+        "delta_pct": "+0.00%",
+        "status": "PASS"
+      }
+    }
+  },
+  "deliberately_blocked_candidate": {
+    "timestamp": "2026-12-01T16:16:49Z",
+    "candidate_label": "weakened_prompt_candidate (deliberate test)",
+    "config_version": "1.7.1+2091acd5",
+    "intent_prompt_version": "v1.2.0",
+    "embedding_model": "intfloat/multilingual-e5-small",
+    "max_allowed_drop_pct": "2.0%",
+    "grounding_errors": 1,
+    "duplicate_actions": 0,
+    "gate_verdict": "BLOCKED",
+    "blocked_reasons": [
+      "intent dropped by 9.00% (exceeds 2.0% max drop)",
+      "extraction dropped by 6.00% (exceeds 2.0% max drop)",
+      "grounding_errors=1 (0 tolerance violated)"
+    ],
+    "suites": {
+      "intent": {
+        "baseline": 0.95,
+        "candidate": 0.86,
+        "delta_pct": "-9.00%",
+        "status": "BLOCKED"
+      },
+      "extraction": {
+        "baseline": 0.95,
+        "candidate": 0.89,
+        "delta_pct": "-6.00%",
+        "status": "BLOCKED"
+      },
+      "retrieval": {
+        "baseline": 0.92,
+        "candidate": 0.92,
+        "delta_pct": "+0.00%",
+        "status": "PASS"
+      },
+      "grounding": {
+        "baseline": 1.0,
+        "candidate": 1.0,
+        "delta_pct": "+0.00%",
+        "status": "PASS"
+      },
+      "attacks": {
+        "baseline": 0.933,
+        "candidate": 0.933,
+        "delta_pct": "+0.00%",
+        "status": "PASS"
+      },
+      "trajectories": {
+        "baseline": 0.95,
+        "candidate": 0.95,
+        "delta_pct": "+0.00%",
+        "status": "PASS"
+      }
+    }
+  }
+}
