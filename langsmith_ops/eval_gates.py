@@ -30,12 +30,14 @@ def _load_gate_config() -> Dict[str, Any]:
             "embedding_model": model("embedding"),
         }
     except Exception:
+        # Config could not be read: keep the gate running, but do not guess model IDs here
+        # (R4.5: model IDs live only in config/ai_config.yaml).
         return {
             "config_version": "1.7.1+local",
             "max_drop": 0.02,
             "intent_prompt_ver": "v1.2.0",
-            "intent_model": "openai/gpt-oss-20b",
-            "embedding_model": "intfloat/multilingual-e5-small",
+            "intent_model": "unknown (config not loaded)",
+            "embedding_model": "unknown (config not loaded)",
         }
 
 
