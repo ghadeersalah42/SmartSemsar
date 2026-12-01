@@ -26,5 +26,7 @@ Notes
 3. The calendar *read* tool (`get_upcoming_events`, other clients' names and phones) is in no chat node's allowlist
    (R4.3.2, `eval/security/isolation_report.md`).
 
-Evidence still to add (needs live keys): one trace per service, shown in LangSmith, the Telegram chat and Google Calendar.
+Evidence: `eval/security/service_traces_report.md` (`run_service_traces.py`): a real chat turn on Groq and a real call
+extraction on Gemini, both traced in LangSmith (project `smart-semsar`), read back from LangSmith: 0 raw phone numbers,
+emails or names in 17 traced runs. The Telegram report and the Calendar event are built and shown, not sent.
 `tests/test_ai_security_data_out_3_6.py` checks the masking rows without keys.
