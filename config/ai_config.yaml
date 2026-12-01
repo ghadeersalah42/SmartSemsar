@@ -15,7 +15,7 @@
 # that overrides it at run time (the names the code already used, so nothing breaks).
 # =============================================================================
 
-version: 1.7.0
+version: 1.7.1
 
 models:
   # --- conversation (LangGraph agents) ---
@@ -25,7 +25,7 @@ models:
   input_guard:        {provider: groq,   id: openai/gpt-oss-20b,   env: SMARTSEMSAR_GUARD_MODEL}
   input_guard_local:  {provider: ollama, id: qwen2.5,              env: SMARTSEMSAR_GUARD_LOCAL_MODEL}   # R4.2.2: when Groq is down
   intake_extraction:  {provider: groq,   id: openai/gpt-oss-120b,  env: SMARTSEMSAR_GROQ_MODEL}
-  intake_backup:      {provider: gemini, id: gemini-2.5-flash,     env: GEMINI_MODEL}   # R4.1.6: extraction when Groq is down
+  intake_backup:      {provider: gemini, id: gemini-flash-lite-latest, env: GEMINI_MODEL}   # R4.1.6: extraction when Groq is down (gemini-2.5-flash is gone: 404)
   intake_local:       {provider: ollama, id: qwen2.5,              env: SMARTSEMSAR_OLLAMA_MODEL}
 
   # --- speech ---
