@@ -39,6 +39,12 @@ def telegram_report_node(state: AgentState) -> dict:
             "agent_response": action_reply("telegram_report", result),
         }
 
+    # R4.2.3: فحوصات الأمان واقعة -> مفيش إرسال (ولا حتى سؤال تأكيد)
+    from backend.guardrails.safety_gate import blocked_action
+    refusal = blocked_action("send_property_report", session_id)
+    if refusal:
+        return {"telegram_report_sent": False, "agent_response": refusal["error"]}
+
     info = prop.model_dump() if hasattr(prop, "model_dump") else dict(prop)
     info.setdefault("id", info.get("property_id"))
 
@@ -77,7 +83,8 @@ def telegram_report_node(state: AgentState) -> dict:
             booking_data=state.get("booking_data"),
         )
     except Exception as e:
-        result = {"success": False, "error": str(e)}
+        from backend.guardrails.output_guard import client_error
+        result = {"success": False, "error": client_error("telegram report", e)}   # R4.2.5: مش str(e)
 
     sent = result.get("success") is True
     record_action_execution(

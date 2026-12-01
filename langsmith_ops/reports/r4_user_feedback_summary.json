@@ -1,0 +1,58 @@
+{
+  "total_feedback_events": 5,
+  "thumbs_up": 3,
+  "thumbs_down": 2,
+  "review_queue_count": 12,
+  "events": [
+    {
+      "feedback_id": "f2196b3d",
+      "timestamp": "2026-12-01T16:16:49Z",
+      "trace_id": "0f842e9d-cea1-4231-b99b-086ba346aec9",
+      "session_id": "sess_001",
+      "score": 1,
+      "label": "thumbs_up",
+      "comment": "Exact match in New Cairo",
+      "synced_langsmith_cloud": false
+    },
+    {
+      "feedback_id": "ea080ab7",
+      "timestamp": "2026-12-01T16:16:49Z",
+      "trace_id": "0f29469e-0d66-4d58-b397-10d5cb46cd1c",
+      "session_id": "sess_002",
+      "score": 1,
+      "label": "thumbs_up",
+      "comment": "Helpful installment calculation",
+      "synced_langsmith_cloud": false
+    },
+    {
+      "feedback_id": "1c86ecfd",
+      "timestamp": "2026-12-01T16:16:49Z",
+      "trace_id": "1c8a8723-cce5-455f-bc49-41c0a67bdbe9",
+      "session_id": "sess_003",
+      "score": 0,
+      "label": "thumbs_down",
+      "comment": "Missed Franco-Arabic budget 5m",
+      "synced_langsmith_cloud": false
+    },
+    {
+      "feedback_id": "adbfbf16",
+      "timestamp": "2026-12-01T16:16:49Z",
+      "trace_id": "9c758e9c-a792-4e06-b7f9-23dfa4a1633b",
+      "session_id": "sess_004",
+      "score": 1,
+      "label": "thumbs_up",
+      "comment": "Fast 3D staging preview",
+      "synced_langsmith_cloud": false
+    },
+    {
+      "feedback_id": "4007881e",
+      "timestamp": "2026-12-01T16:16:49Z",
+      "trace_id": "965b9e3e-eb85-41d6-a6ed-81bbb1455f1e",
+      "session_id": "sess_005",
+      "score": 0,
+      "label": "thumbs_down",
+      "comment": "Returned wrong district",
+      "synced_langsmith_cloud": false
+    }
+  ]
+}

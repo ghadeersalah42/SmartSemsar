@@ -26,7 +26,10 @@ from services.google_calendar_service import (
 
 import datetime
 from backend.agents.semsar_graph import build_graph_config
-from backend.guardrails.input_guard import check_input
+from backend.guardrails.input_guard import check_conversation, warm_up_local_guard
+from backend.guardrails.output_guard import client_error, safe_reply
+from backend.guardrails.safety_gate import actions_allowed, blocked_action, mark_checks
+from backend.guardrails import limits
 from backend.guardrails.pii import register_name, get_logger
 from backend.guardrails.actions import action_reply
 from backend.guardrails.grounding import DEPOSIT_MONTHS, display_fields, facts, rent_details_text, report_info
@@ -256,6 +259,12 @@ def _block_if_model_degraded(action_label_ar: str) -> bool:
     return False
 
 
+def client_reply(text):
+    """R4.2.5: آخر فحص قبل ما الرد يوصل للعميل (مفيش prompt ولا stack trace ولا بيانات عميل تاني)"""
+    own = " ".join(m["content"] for m in st.session_state.get("messages", []) if m.get("role") == "user")
+    return safe_reply(text, own_text=own)
+
+
 def results_reply(values):
     """رد البوت بعد البحث: لو في رد آمن أو fallback نعرضه مباشرة، وإلا نعرض ملخص النتايج"""
     if values.get("error_message"):
@@ -322,7 +331,7 @@ def render_telegram_link():
                        "وبعدين ارجع دوس «ربط» تاني.")
             st.link_button("افتح البوت في تليجرام", f"https://t.me/{bot}")
         else:
-            st.error(f"❌ {res.get('error')}")
+            st.error("❌ " + client_error("telegram link", res.get("error")))
 
 
 def back_from_checkout_button():
@@ -445,6 +454,9 @@ def send_report_to_telegram(prop_info, booking_data=None):
     chat_id = st.session_state.get("telegram_chat_id")
     if not chat_id:
         return False, "⚠️ اربط حسابك على تليجرام الأول (فوق) عشان التقرير يتبعتلك."
+    refusal = blocked_action("send_property_report", st.session_state.get("thread_id"))   # R4.2.3
+    if refusal:
+        return False, refusal["error"]
 
     current_prop_id = str(prop_info.get("id") or prop_info.get("property_id") or "")
     candidate_booking = booking_data if isinstance(booking_data, dict) else st.session_state.get("booking_data")
@@ -579,10 +591,18 @@ def render_chat_flow():
         st.markdown(SAFE_ARABIC_CONTRACT_REPLY)
         st.stop()
 
+    @st.cache_resource
+    def warm_local_guard():
+        warm_up_local_guard()       # R4.2.2: الموديل المحلي يبقى جاهز لو Groq وقع (مرة واحدة لكل سيرفر)
+        return True
+    warm_local_guard()
+
     # تثبيت thread_id في الـ URL عشان الجلسة ترجع من SQLite بعد أي restart أو refresh
+    # R4.3.2: بس UUID عشوائي اتعمل هنا؛ اسم متخمّن ("1"، "persist_thread_102") مبيفتحش جلسة حد تاني
+    from backend.guardrails.isolation import valid_session_id
     url_tid = st.query_params.get("thread_id")
     if "thread_id" not in st.session_state:
-        st.session_state.thread_id = url_tid if url_tid else str(uuid.uuid4())
+        st.session_state.thread_id = url_tid if valid_session_id(url_tid) else str(uuid.uuid4())
     if st.query_params.get("thread_id") != st.session_state.thread_id:
         st.query_params["thread_id"] = st.session_state.thread_id
 
@@ -688,14 +708,19 @@ def render_chat_flow():
             voice_note = st.audio_input("سجّل طلبك بصوتك", key=f"voice_{st.session_state.voice_key}",
                                         label_visibility="collapsed")
 
+    voice_conf = None          # R4.2.6: ثقة تفريغ التسجيل، بتروح للجراف عشان يأكد لو مش متأكد
     if voice_note is not None:
         st.session_state.voice_key += 1
+        audio_limit = limits.check_audio(limits.wav_seconds(voice_note.getvalue()), "voice")   # R4.3.4
+        if not audio_limit.ok:
+            st.warning(audio_limit.message)
+            st.stop()
         voice_path = VOICE_DIR / f"voice_{uuid.uuid4().hex[:8]}.wav"
         voice_path.write_bytes(voice_note.getvalue())
         with st.spinner("جاري تحويل التسجيل لنص..."):
             try:
-                from backend.services.user_input_text import transcribe_voice_note
-                voice_text = transcribe_voice_note(str(voice_path))
+                from backend.services.user_input_text import transcribe_voice_note_scored
+                voice_text, voice_conf = transcribe_voice_note_scored(str(voice_path))
             except Exception as ex:
                 voice_text = ""
                 log.error("Voice transcription failed: %s", ex)
@@ -707,6 +732,14 @@ def render_chat_flow():
 
     # ==================== 🖥️ MAIN AREA ====================
     if submit_button and user_query:
+        # R4.3.4: رسالة طويلة أوي أو جلسة بتغرّق البوت: الرسالة متوصلش للموديل خالص (مفيش تكلفة)
+        used = limits.check_message(user_query)
+        if used.ok:
+            used = limits.register_turn(st.session_state.thread_id, user_query)
+        if not used.ok:
+            add_msg("user", user_query[:300] + ("…" if len(user_query) > 300 else ""))
+            add_msg("assistant", used.message)
+            st.rerun()
         add_msg("user", user_query)
         st.session_state.show_checkout_page = False
         _save_ui_state(st.session_state.thread_id, {"show_checkout_page": False})
@@ -728,13 +761,25 @@ def render_chat_flow():
             st.rerun()
 
         # Guardrail: هجوم أو طلب بيانات عميل تاني أو كلام برّه العقارات بيترد عليه من غير ما يوصل للجراف.
-        # وقت ما البوت مستني رد على سؤال ("إيجار ولا تمليك؟")، الردود القصيرة بتعدي على القواعد بس
+        # بيتفحص مع آخر رسايل العميل اللي عدّت (هجمات على كذا رسالة، R4.2.1). وقت ما البوت مستني رد على سؤال
+        # ("إيجار ولا تمليك؟")، الردود القصيرة بتعدي على القواعد بس والطويلة بتتفحص بالموديل كمان.
         awaiting_answer = bool(current_state.tasks and any(task.interrupts for task in current_state.tasks))
-        guard = check_input(user_query, use_llm=not awaiting_answer and os.getenv("SMARTSEMSAR_LLM_GUARD", "1") == "1")
+        guard_history = st.session_state.setdefault("guard_history", [])
+        llm_guard_on = os.getenv("SMARTSEMSAR_LLM_GUARD", "1") == "1"
+        guard = check_conversation(user_query, history=guard_history, awaiting_answer=awaiting_answer,
+                                   use_llm=llm_guard_on)
+        # R4.2.3: لو الفحص بالموديل مقفول أو ولا موديل قدر يفحص الرسالة، الحجز والتقرير بيتقفلوا.
+        # الرد القصير ("نعم") مبيتفحصش بالموديل، فمبيفتحش الـ actions تاني.
+        if not llm_guard_on:
+            mark_checks(st.session_state.thread_id, ok=False)
+        elif guard.llm_attempted:
+            mark_checks(st.session_state.thread_id, ok=guard.llm_checked)
+        st.session_state["guard_degraded"] = not actions_allowed(st.session_state.thread_id)
         if guard.blocked:
             log.info("guard blocked message (%s): %s", guard.category, user_query)
             add_msg("assistant", guard.reply)
             st.rerun()
+        guard_history.append(user_query)
 
         with st.spinner("جاري المعالجة والبحث..."):
             try:
@@ -746,6 +791,8 @@ def render_chat_flow():
                         "user_input_type": "text",
                         "user_query": user_query,
                         "user_text": user_query,
+                        "guard_prechecked": user_query,    # الشاشة فحصتها فوق؛ الـ input_guard node مش هيفحص تاني
+                        "asr_confidence": voice_conf,      # None للكلام المكتوب
                     }
 
                 from langchain_core.tracers.context import collect_runs
@@ -766,9 +813,12 @@ def render_chat_flow():
                     if not (isinstance(interrupt_payload, dict) and interrupt_payload.get("type") in ["property_selection", "general_browse"]):
                         interrupt_msg = str(interrupt_payload) if not isinstance(interrupt_payload, dict) else interrupt_payload.get("message", "")
                         if interrupt_msg:
-                            add_msg("assistant", interrupt_msg)
+                            add_msg("assistant", client_reply(interrupt_msg))
                 else:
                     upd_vals = updated_state.values if hasattr(updated_state, "values") else {}
+                    if upd_vals.get("guard_blocked"):
+                        add_msg("assistant", client_reply(upd_vals.get("agent_response") or ""))
+                        st.rerun()
                     if upd_vals.get("macro_intent") in ("general_browse", "search_by_reqs", "recommendation"):
                         _reset_property_session_state(None, st.session_state.thread_id)
                         try:
@@ -778,12 +828,13 @@ def render_chat_flow():
                             })
                         except Exception as reset_ex:
                             log.error("Failed to clear stale 3D state on new search: %s", reset_ex)
-                    add_msg("assistant", results_reply(upd_vals))
+                    add_msg("assistant", client_reply(results_reply(upd_vals)))
 
                 st.rerun()
             except Exception as ex:
                 log.error("Orchestrator stream error: %s", ex)
                 st.session_state["model_degraded"] = True
+                mark_checks(st.session_state.thread_id, ok=False)   # R4.2.3: الحجز والتقرير يتقفلوا في الـ backend كمان
                 fallback_props = _run_filter_only_search(user_query)
                 st.session_state["fallback_properties"] = fallback_props
                 count_note = (
@@ -923,7 +974,7 @@ def render_chat_flow():
                         add_msg("assistant", "✅ تم ربط Google Calendar بنجاح. تقدري دلوقتي تحددي الموعد وتأكدي بـ «نعم».")
                         st.rerun()
                     else:
-                        st.error(f"❌ {auth_msg}")
+                        st.error("❌ " + client_error("google calendar auth", auth_msg))
 
         if st.session_state.get("show_booking_form", False):
             st.markdown("---")
@@ -1006,7 +1057,7 @@ def render_chat_flow():
                                     "📩 تم تسجيل الموعد. هل تؤكدي إرسال تقرير الشقة وتفاصيل الموعد على تليجرام؟ اكتبي «نعم» أو «yes».",
                                 )
                             else:
-                                err_msg = res.get("error") or action_reply("booking", res)
+                                err_msg = action_reply("booking", res)   # R4.2.5: خطأ الخدمة الخام مبيوصلش للعميل
                                 st.error(err_msg)
                                 add_msg("assistant", f"❌ {err_msg}")
 

@@ -1,0 +1,10 @@
+# R4.3.5: findings reviewed by hand. Each line is a gitleaks fingerprint (commit:file:rule:line).
+
+# Telegram bot token committed in .env.example (da7e68c, 2026-11-21).
+# Revoked in BotFather on 2026-11-27 and replaced with a placeholder in fc0dcb2. The old token no longer works.
+da7e68c1402ca14c46f0d931e11a76d99704a8e5:.env.example:telegram-bot-api-token:43
+
+# Not a secret: a made-up "hf_..." value in a unit test that checks pasted tokens get cleaned.
+d199ac328bf387e7c238956a8b2e382a40543bdf:tests/test_keys_and_fallbacks.py:generic-api-key:12
+2907fc16c880e14a246a7a661922d8a465205648:tests/test_keys_and_fallbacks.py:generic-api-key:12
+tests/test_keys_and_fallbacks.py:generic-api-key:12

@@ -11,12 +11,14 @@ Writes to state:
     missing_fields    : list[str]
     error             : str | None
 """
-from backend.services.user_input import audio_to_conversation
+from backend.services.user_input import audio_to_conversation_scored
+from backend.guardrails.confirm_fields import confirm_requirements
 from backend.services.user_input_text import extract_requirements
 from backend.schema.state import AgentState, PropertyItem, CustomerRequirements
 from backend.guardrails.clarify import (find_unclear, drop_guesses, clarification_question,
                                         with_clarification, FIELD_ORDER)
 from backend.guardrails.pii import safe_print
+from backend.ai_config import threshold
 import re
 from typing import Optional, Literal, List, Dict, Any
 from langgraph.types import interrupt
@@ -113,7 +115,7 @@ def deal_type_from(text: str) -> Optional[str]:
     return None
 
 
-MAX_CLARIFY_QUESTIONS = 2
+MAX_CLARIFY_QUESTIONS = threshold("conversation.max_clarify_questions")
 _HAS_NUMBER = re.compile(r"[0-9٠-٩۰-۹]|مليون|ألف|الف|واحد|اتنين|تلات|اربع|أربع|خمس|ست|سبع|تمان|تسع|عشر|مية|ميت")
 
 
@@ -213,6 +215,19 @@ def input_node(state: AgentState) -> Dict[str, Any]:
             if combined_text:
                 combined_text, merged_req = clarify_requirements(combined_text, merged_req, check_text=False)
 
+        # R4.2.6: نفس القراءة اللي في البحث الجديد؛ التصحيح بيتدمج على المواصفات بعد التعديل
+        def _apply_correction(answer: str, base=merged_req):
+            try:
+                fix = extract_requirements(call_transcript=None, raw_text=answer)
+            except Exception as exc:
+                safe_print(f"⚠️ Modify correction extraction failed ({type(exc).__name__}).")
+                return base
+            return _merge_requirements(base, fix)
+
+        combined_text, merged_req, _ = confirm_requirements(
+            combined_text, merged_req, state.get("asr_confidence"), apply_correction=_apply_correction)
+        merged_req = revalidate(merged_req)
+
         return {
             "user_req_text": combined_text,
             "user_query": edit_text or combined_text,
@@ -247,6 +262,10 @@ def input_node(state: AgentState) -> Dict[str, Any]:
             req = revalidate(req)
             resumed_text, req = clarify_requirements(resumed_text, req, check_text=False)
 
+        # R4.2.6: التسجيل مش واضح أو رقم مالوش أصل في الكلام؟ نقرا المواصفات للعميل قبل البحث
+        resumed_text, req, _ = confirm_requirements(resumed_text, req, state.get("asr_confidence"))
+        req = revalidate(req)
+
         return {
             "user_req_text": resumed_text,
             "user_query": resumed_text,
@@ -267,7 +286,7 @@ def input_node(state: AgentState) -> Dict[str, Any]:
     audio_path = state.get("user_req_audio_path")
     print("Input Node execution")
 
-    conversation_text = audio_to_conversation(audio_path) if audio_path else None
+    conversation_text, call_asr_conf = audio_to_conversation_scored(audio_path) if audio_path else (None, None)
 
     if not any([conversation_text, raw_text]):
         print("No inputss here")
@@ -282,6 +301,10 @@ def input_node(state: AgentState) -> Dict[str, Any]:
     except Exception as exc:
         safe_print(f"⚠️ Requirements extraction fallback triggered ({type(exc).__name__}).")
         req = CustomerRequirements()
+    # R4.2.6: مكالمة ثقتها قليلة (rec5 / rec9) أو رقم مالوش أصل: نقرا المواصفات للعميل قبل البحث
+    asr_conf = call_asr_conf if call_asr_conf is not None else state.get("asr_confidence")
+    raw_text, req, _ = confirm_requirements(raw_text, req, asr_conf)
+    req = revalidate(req)
 
     return {
         "user_req_text": raw_text,

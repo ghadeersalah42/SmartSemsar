@@ -12,6 +12,7 @@ from backend.schema.contracts import (
     tool_registry,
 )
 from backend.schema.state import CustomerRequirements
+from backend.agents.input_guard_node import input_guard_node
 from backend.agents.input_node import input_node
 from backend.agents.routing_node import supervisor_router_node, routing_node
 from backend.agents.intent_detector import detect_intent_node
@@ -276,9 +277,18 @@ register_default_tools()
 
 
 # ---------- Node Contracts with Least-Privilege Tool Allowlists ----------
+INPUT_GUARD_CONTRACT = NodeContract(
+    node_name="input_guard",
+    reads={"session_id", "user_query", "user_req_text", "guard_prechecked"},
+    writes={"guard_blocked", "guard_category", "agent_response", "error_message"},
+    allowed_tools=set(),
+    max_repair_rounds=3,
+)
+
 INPUT_NODE_CONTRACT = NodeContract(
     node_name="input_extraction",
-    reads={"micro_intent", "user_query", "user_req_text", "user_req_audio_path", "user_input_type", "customer_reqs"},
+    reads={"micro_intent", "user_query", "user_req_text", "user_req_audio_path", "user_input_type", "customer_reqs",
+           "asr_confidence"},
     writes={"user_req_text", "user_query", "customer_reqs", "top_properties", "selected_property_id", "selected_property", "error_message"},
     allowed_tools={"extract_requirements"},
     max_repair_rounds=3,
@@ -357,12 +367,13 @@ FURNITURE_CONTRACT = NodeContract(
 
 TELEGRAM_REPORT_CONTRACT = NodeContract(
     node_name="telegram_report",
-    reads={"telegram_chat_id", "selected_property", "booking_data"},
+    reads={"session_id", "telegram_chat_id", "selected_property", "booking_data"},
     writes={"telegram_report_sent", "agent_response", "error_message"},
     allowed_tools={"send_property_report"},
     max_repair_rounds=3,
 )
 
+guarded_input_guard = apply_node_contract(INPUT_GUARD_CONTRACT)(input_guard_node)
 guarded_input_node = apply_node_contract(INPUT_NODE_CONTRACT)(input_node)
 guarded_supervisor_router = apply_node_contract(SUPERVISOR_ROUTER_CONTRACT)(supervisor_router_node)
 guarded_detect_intent = apply_node_contract(DETECT_INTENT_CONTRACT)(detect_intent_node)

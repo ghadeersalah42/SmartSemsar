@@ -76,19 +76,24 @@
     "architectural_recommendation": "Streaming replies cut perceived TTFT by ~65% (from ~450ms to ~150ms). Merging `supervisor_router` + `detect_micro_intent` saves ~380-420ms (one full LLM round-trip) on the 70% of queries that take the `search_by_reqs` path. However, keeping them separate remains justifiable when `general_browse` or `sketch_based_search` skip `detect_micro_intent` entirely, avoiding extra prompt tokens on non-search paths."
   },
   "sample_full_session_trace": {
-    "trace_id": "a0668e3f-1ab7-4271-8d36-c3c26e6be148",
+    "trace_id": "4a427937-0fea-4983-87a7-2a3924e66c20",
     "session_id": "sess_001",
     "user_query": "عايز شقة 3 غرف في التجمع الخامس ميزانيتي 5 مليون",
     "total_cost_egp": 0.027134,
     "total_tokens": 3541,
     "stages": [
       {
-        "span_id": "ef88b1ab",
-        "parent_trace_id": "a0668e3f-1ab7-4271-8d36-c3c26e6be148",
+        "span_id": "d4a0d695",
+        "parent_trace_id": "4a427937-0fea-4983-87a7-2a3924e66c20",
         "session_id": "sess_001",
+        "stage": "supervisor_router",
         "stage_name": "supervisor_router",
+        "step_type": "node",
         "prompt_version": "v1.0.0",
+        "model": "openai/gpt-oss-20b",
         "model_answered": "openai/gpt-oss-20b",
+        "config_version": "1.7.1+2091acd5",
+        "fallback_used": false,
         "latency_ms": 486.25,
         "ttft_ms": 486.25,
         "input_tokens": 415,
@@ -97,19 +102,26 @@
         "cost_egp": 0.002651,
         "status": "SUCCESS",
         "error": null,
+        "metadata": {},
         "tags": [
           "supervisor_router",
-          "prompt:v1.0.0",
-          "model:openai/gpt-oss-20b"
+          "v1.0.0",
+          "openai/gpt-oss-20b",
+          "cfg:1.7.1+2091acd5"
         ]
       },
       {
-        "span_id": "f7f5ffbd",
-        "parent_trace_id": "a0668e3f-1ab7-4271-8d36-c3c26e6be148",
+        "span_id": "6eff6a27",
+        "parent_trace_id": "4a427937-0fea-4983-87a7-2a3924e66c20",
         "session_id": "sess_001",
+        "stage": "detect_micro_intent",
         "stage_name": "detect_micro_intent",
+        "step_type": "node",
         "prompt_version": "v1.1.0",
+        "model": "openai/gpt-oss-20b",
         "model_answered": "openai/gpt-oss-20b",
+        "config_version": "1.7.1+2091acd5",
+        "fallback_used": false,
         "latency_ms": 295.5,
         "ttft_ms": 295.5,
         "input_tokens": 347,
@@ -118,19 +130,26 @@
         "cost_egp": 0.001916,
         "status": "SUCCESS",
         "error": null,
+        "metadata": {},
         "tags": [
           "detect_micro_intent",
-          "prompt:v1.1.0",
-          "model:openai/gpt-oss-20b"
+          "v1.1.0",
+          "openai/gpt-oss-20b",
+          "cfg:1.7.1+2091acd5"
         ]
       },
       {
-        "span_id": "9b3ff052",
-        "parent_trace_id": "a0668e3f-1ab7-4271-8d36-c3c26e6be148",
+        "span_id": "7d0d16cd",
+        "parent_trace_id": "4a427937-0fea-4983-87a7-2a3924e66c20",
         "session_id": "sess_001",
+        "stage": "input_extraction",
         "stage_name": "input_extraction",
+        "step_type": "node",
         "prompt_version": "v1.0.0",
+        "model": "openai/gpt-oss-120b",
         "model_answered": "openai/gpt-oss-120b",
+        "config_version": "1.7.1+2091acd5",
+        "fallback_used": false,
         "latency_ms": 836.77,
         "ttft_ms": 836.77,
         "input_tokens": 523,
@@ -139,19 +158,26 @@
         "cost_egp": 0.006622,
         "status": "SUCCESS",
         "error": null,
+        "metadata": {},
         "tags": [
           "input_extraction",
-          "prompt:v1.0.0",
-          "model:openai/gpt-oss-120b"
+          "v1.0.0",
+          "openai/gpt-oss-120b",
+          "cfg:1.7.1+2091acd5"
         ]
       },
       {
-        "span_id": "235cdd40",
-        "parent_trace_id": "a0668e3f-1ab7-4271-8d36-c3c26e6be148",
+        "span_id": "9a759dcf",
+        "parent_trace_id": "4a427937-0fea-4983-87a7-2a3924e66c20",
         "session_id": "sess_001",
+        "stage": "match_properties",
         "stage_name": "match_properties",
+        "step_type": "node",
         "prompt_version": "n/a",
+        "model": "rule_based",
         "model_answered": "rule_based",
+        "config_version": "1.7.1+2091acd5",
+        "fallback_used": false,
         "latency_ms": 37.82,
         "ttft_ms": null,
         "input_tokens": 0,
@@ -160,19 +186,26 @@
         "cost_egp": 0.0,
         "status": "SUCCESS",
         "error": null,
+        "metadata": {},
         "tags": [
           "match_properties",
-          "prompt:n/a",
-          "model:rule_based"
+          "n/a",
+          "rule_based",
+          "cfg:1.7.1+2091acd5"
         ]
       },
       {
-        "span_id": "7f3ad64e",
-        "parent_trace_id": "a0668e3f-1ab7-4271-8d36-c3c26e6be148",
+        "span_id": "e3690484",
+        "parent_trace_id": "4a427937-0fea-4983-87a7-2a3924e66c20",
         "session_id": "sess_001",
+        "stage": "llm_furnisher",
         "stage_name": "llm_furnisher",
+        "step_type": "node",
         "prompt_version": "v1.0.0",
+        "model": "gemini/gemini-flash-latest",
         "model_answered": "gemini/gemini-flash-latest",
+        "config_version": "1.7.1+2091acd5",
+        "fallback_used": false,
         "latency_ms": 1973.29,
         "ttft_ms": 1677.3,
         "input_tokens": 1673,
@@ -181,10 +214,12 @@
         "cost_egp": 0.015945,
         "status": "SUCCESS",
         "error": null,
+        "metadata": {},
         "tags": [
           "llm_furnisher",
-          "prompt:v1.0.0",
-          "model:gemini/gemini-flash-latest"
+          "v1.0.0",
+          "gemini/gemini-flash-latest",
+          "cfg:1.7.1+2091acd5"
         ]
       }
     ]

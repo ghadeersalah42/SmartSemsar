@@ -32,6 +32,12 @@ def action_reply(action: str, result: Optional[dict]) -> str:
     if succeeded(result):
         return ok_msg
     error = (result or {}).get("error") if isinstance(result, dict) else None
+    # R4.2.5: رسالة الخطأ من الخدمة (تليجرام / التقويم) ممكن يبقى فيها exception أو توكن: متوصلش للعميل
+    from backend.guardrails.output_guard import find_leaks
+    text = str(error or "")
+    technical = len(re.findall(r"[A-Za-z]", text)) > len(re.findall(r"[؀-ۿ]", text))   # رسالة إنجليزي من الـ API
+    if error and (find_leaks(text) or technical):
+        error = None
     return fail_msg.format(error=error or "حصلت مشكلة، جرّب تاني")
 
 

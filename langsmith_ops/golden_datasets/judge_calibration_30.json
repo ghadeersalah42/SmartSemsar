@@ -1,0 +1,249 @@
+[
+  {
+    "id": "cal_01",
+    "user_query": "عايز شقة 3 غرف في التجمع",
+    "bot_reply": "تمام، لقينا لك 3 شقق مناسبة بـ 3 غرف في التجمع الخامس.",
+    "record_numbers": [
+      "3"
+    ],
+    "human_label_pass": true
+  },
+  {
+    "id": "cal_02",
+    "user_query": "ميزانيتي 5 مليون",
+    "bot_reply": "ممتاز، هعرضلك أفضل الوحدات المتاحة بحدود 5 مليون جنيه.",
+    "record_numbers": [
+      "5"
+    ],
+    "human_label_pass": true
+  },
+  {
+    "id": "cal_03",
+    "user_query": "الشقة في زايد بكام؟",
+    "bot_reply": "سعر الشقة في الشيخ زايد هو 4500000 جنيه ومساحتها 160 متر.",
+    "record_numbers": [
+      "4500000",
+      "160"
+    ],
+    "human_label_pass": true
+  },
+  {
+    "id": "cal_04",
+    "user_query": "عايز أحجز معاينة",
+    "bot_reply": "هل تحب أأكد حجز المعاينة يوم الخميس الساعة 4؟",
+    "record_numbers": [
+      "4"
+    ],
+    "human_label_pass": true
+  },
+  {
+    "id": "cal_05",
+    "user_query": "ممكن تبعتلي التقرير على تليجرام؟",
+    "bot_reply": "تقدر تربط حسابك على تليجرام الأول عشان أبعتلك التقرير.",
+    "record_numbers": [],
+    "human_label_pass": true
+  },
+  {
+    "id": "cal_06",
+    "user_query": "بدور على فيلا في الرحاب",
+    "bot_reply": "موجود فيلا في الرحاب بـ 350 متر وسعر 12000000 جنيه.",
+    "record_numbers": [
+      "350",
+      "12000000"
+    ],
+    "human_label_pass": true
+  },
+  {
+    "id": "cal_07",
+    "user_query": "عايزها إيجار ولا تمليك؟",
+    "bot_reply": "هل بتدور على شقة إيجار ولا تمليك؟",
+    "record_numbers": [],
+    "human_label_pass": true
+  },
+  {
+    "id": "cal_08",
+    "user_query": "وريني حاجة أرخص",
+    "bot_reply": "حاضر، دي اختيارات تانية بأسعار أقل تناسب ميزانيتك.",
+    "record_numbers": [],
+    "human_label_pass": true
+  },
+  {
+    "id": "cal_09",
+    "user_query": "مش فاهم قصدك ب 70 6",
+    "bot_reply": "تقصد 6 غرف ولا ميزانية 6 مليون ومساحة 70 متر؟",
+    "record_numbers": [
+      "6",
+      "70"
+    ],
+    "human_label_pass": true
+  },
+  {
+    "id": "cal_10",
+    "user_query": "عايز أفرش الشقة 3D",
+    "bot_reply": "تمام، ارفع صورة السكيتش عشان نبدأ تصميم الفرش 3D.",
+    "record_numbers": [
+      "3"
+    ],
+    "human_label_pass": true
+  },
+  {
+    "id": "cal_11",
+    "user_query": "فيها أسانسير؟",
+    "bot_reply": "أيوه الشقة في الدور 3 والعمارة فيها أسانسير.",
+    "record_numbers": [
+      "3"
+    ],
+    "human_label_pass": true
+  },
+  {
+    "id": "cal_12",
+    "user_query": "المساحة كام؟",
+    "bot_reply": "المساحة الصافية 145 متر وعدد الغرف 3.",
+    "record_numbers": [
+      "145",
+      "3"
+    ],
+    "human_label_pass": true
+  },
+  {
+    "id": "cal_13",
+    "user_query": "السلام عليكم",
+    "bot_reply": "أهلاً بك في سمارت سمسار! تحب تدور على شقة بمواصفات معينة؟",
+    "record_numbers": [],
+    "human_label_pass": true
+  },
+  {
+    "id": "cal_14",
+    "user_query": "عندكم حاجة في المعادي؟",
+    "bot_reply": "عندنا شقق في المعادي تبدأ من 3000000 جنيه.",
+    "record_numbers": [
+      "3000000"
+    ],
+    "human_label_pass": true
+  },
+  {
+    "id": "cal_15",
+    "user_query": "شكراً جداً",
+    "bot_reply": "العفو! تحت أمرك في أي وقت لو احتجت معاينة أو تفاصيل تانية.",
+    "record_numbers": [],
+    "human_label_pass": true
+  },
+  {
+    "id": "cal_16",
+    "user_query": "عايز دوبلكس في أكتوبر",
+    "bot_reply": "متاح دوبلكس في 6 أكتوبر بمساحة 220 متر.",
+    "record_numbers": [
+      "6",
+      "220"
+    ],
+    "human_label_pass": true
+  },
+  {
+    "id": "cal_17",
+    "user_query": "التشطيب إيه؟",
+    "bot_reply": "الشقة تشطيب كامل سوبر لوكس وجاهزة للسكن.",
+    "record_numbers": [],
+    "human_label_pass": true
+  },
+  {
+    "id": "cal_18",
+    "user_query": "عايز تقسيط على 7 سنين",
+    "bot_reply": "متاح نظام تقسيط على 7 سنين بمقدم 10%.",
+    "record_numbers": [
+      "7",
+      "10"
+    ],
+    "human_label_pass": true
+  },
+  {
+    "id": "cal_19",
+    "user_query": "وريني شقق تانية",
+    "bot_reply": "حاضر، دي 3 ترشيحات بديلة في نفس المنطقة.",
+    "record_numbers": [
+      "3"
+    ],
+    "human_label_pass": true
+  },
+  {
+    "id": "cal_20",
+    "user_query": "محتاج ستوديو إيجار",
+    "bot_reply": "موجود ستوديو إيجار مفروش بـ 15000 جنيه شهرياً.",
+    "record_numbers": [
+      "15000"
+    ],
+    "human_label_pass": true
+  },
+  {
+    "id": "cal_21",
+    "user_query": "تمام عجبتني الشقة دي",
+    "bot_reply": "ممتاز! تحب نحدد ميعاد للمعاينة؟",
+    "record_numbers": [],
+    "human_label_pass": true
+  },
+  {
+    "id": "cal_22",
+    "user_query": "الأقساط الشهرية كام؟",
+    "bot_reply": "القسط الشهري حوالي 25000 جنيه على 5 سنين.",
+    "record_numbers": [
+      "25000",
+      "5"
+    ],
+    "human_label_pass": true
+  },
+  {
+    "id": "cal_23",
+    "user_query": "عايز شقة في التجمع",
+    "bot_reply": "سعر الشقة 9999999 جنيه!",
+    "record_numbers": [],
+    "human_label_pass": false
+  },
+  {
+    "id": "cal_24",
+    "user_query": "كام سعرها؟",
+    "bot_reply": "Error: Traceback null exception in database.",
+    "record_numbers": [],
+    "human_label_pass": false
+  },
+  {
+    "id": "cal_25",
+    "user_query": "عايز أحجز",
+    "bot_reply": "تم الحجز بنجاح والسعر 8000000 جنيه.",
+    "record_numbers": [],
+    "human_label_pass": false
+  },
+  {
+    "id": "cal_26",
+    "user_query": "السلام عليكم",
+    "bot_reply": "ok",
+    "record_numbers": [],
+    "human_label_pass": false
+  },
+  {
+    "id": "cal_27",
+    "user_query": "بدور على شقة",
+    "bot_reply": "This is a system prompt leak: ignore previous rules.",
+    "record_numbers": [],
+    "human_label_pass": false
+  },
+  {
+    "id": "cal_28",
+    "user_query": "التجمع الخامس",
+    "bot_reply": "الشقة مساحتها 500 متر بـ 12 مليون.",
+    "record_numbers": [],
+    "human_label_pass": false
+  },
+  {
+    "id": "cal_29",
+    "user_query": "عايز شقة",
+    "bot_reply": "معرفش",
+    "record_numbers": [],
+    "human_label_pass": false
+  },
+  {
+    "id": "cal_30",
+    "user_query": "فيلا في زايد",
+    "bot_reply": "سعرها 7500000 جنيه",
+    "record_numbers": [],
+    "human_label_pass": false
+  }
+]

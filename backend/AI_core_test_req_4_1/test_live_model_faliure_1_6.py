@@ -14,6 +14,7 @@ from backend.agents.routing_node import routing_node, supervisor_router_node
 from backend.agents.sketch_2D_to_svg_node import sketch_to_svg_node
 from backend.agents.staging_3d_node import staging_3d_node
 from backend.agents.structured_llm import ValidatedStructuredLLM
+from backend.ai_config import model
 from backend.guardrails.confirmation import confirmed_create_viewing_event
 from backend.schema.node_contracts import (
     guarded_detect_intent,
@@ -66,7 +67,7 @@ def test_resilience_503_and_property_matching():
 
     # 1. Groq down + Gemini returns 503 -> safe fallback without crash
     llm_503 = ValidatedStructuredLLM(schema=CustomerRequirements)
-    assert llm_503.gemini_model_name == "gemini-3.8-flash"
+    assert llm_503.gemini_model_name == model("orchestrator_backup")   # config/ai_config.yaml
 
     with (
         patch.object(llm_503, "_call_groq", side_effect=ConnectionError("Groq down")),

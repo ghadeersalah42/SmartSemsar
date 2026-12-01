@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any, TypedDict
+
 import pytest
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
@@ -15,8 +17,19 @@ from backend.guardrails.confirmation import (
 from backend.agents.final_report_node import telegram_report_node
 
 
+class ReportState(TypedDict, total=False):
+    """الحقول اللي الـ node بيقراها وبيكتبها. StateGraph(dict) ملوش حقول، فالـ chat_id والشقة مكانوش بيوصلوا للـ node"""
+    session_id: str
+    telegram_chat_id: str
+    selected_property: Any
+    booking_data: Any
+    confirmed_actions: Any
+    telegram_report_sent: bool
+    agent_response: str
+
+
 def _build_report_graph():
-    builder = StateGraph(dict)
+    builder = StateGraph(ReportState)
     builder.add_node("telegram_report", telegram_report_node)
     builder.add_edge(START, "telegram_report")
     builder.add_edge("telegram_report", END)

@@ -102,6 +102,8 @@ def test_report_node_never_says_sent_without_success(monkeypatch):
 
 def test_no_whatsapp_left_in_app_code():
     for path in list((ROOT / "backend").rglob("*.py")) + list((ROOT / "frontend").rglob("*.py")):
+        if "evaluation" in path.parts:      # تسجيلات مكالمات حقيقية (السمسار قال "واتساب")، مش رسايل البوت
+            continue
         code = "\n".join(l for l in path.read_text(encoding="utf-8").splitlines()
                          if "قبل كده" not in l)       # الكومنت اللي بيشرح التصليح بس
         assert "whatsapp" not in code.lower() and "واتساب" not in code, path

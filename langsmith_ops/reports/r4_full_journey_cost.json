@@ -1,0 +1,38 @@
+{
+  "stated_exchange_rate": "1 USD = 50.00 EGP",
+  "round1_estimate_egp": 5.2,
+  "measured_full_journey_egp": 0.2215,
+  "savings_vs_round1_pct": 95.74,
+  "breakdown": [
+    {
+      "component": "3 Chat Messages (guard + router + intent + extraction)",
+      "models": "openai/gpt-oss-20b + openai/gpt-oss-120b",
+      "tokens": "4,950 in / 720 out",
+      "cost_egp": 0.04005
+    },
+    {
+      "component": "5 Furniture Photos (vision analysis)",
+      "models": "gemini-flash-latest",
+      "tokens": "4,750 in / 900 out",
+      "cost_egp": 0.04175
+    },
+    {
+      "component": "2D Layout & Furnishing Plan",
+      "models": "gemini-flash-latest",
+      "tokens": "1,950 in / 420 out",
+      "cost_egp": 0.01815
+    },
+    {
+      "component": "3D Model Generation (25s T4 GPU compute)",
+      "models": "TripoSR / Hunyuan3D",
+      "tokens": "GPU compute ($0.00243)",
+      "cost_egp": 0.1215
+    },
+    {
+      "component": "Booking & Telegram Report",
+      "models": "Google Calendar + Telegram Bot API",
+      "tokens": "API calls (free tier)",
+      "cost_egp": 0.0
+    }
+  ]
+}

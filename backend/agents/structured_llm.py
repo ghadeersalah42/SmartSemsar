@@ -17,6 +17,7 @@ from backend.schema.contracts import DEFAULT_LLM_TIMEOUT_SEC
 logger = logging.getLogger("smart_semsar.structured_llm")
 SchemaT = TypeVar("SchemaT", bound=BaseModel)
 
+from backend.ai_config import model, model_default, prompt
 
 def _is_transient_or_503(exc: Exception) -> bool:
     txt = f"{type(exc).__name__}: {exc}".lower()
@@ -93,8 +94,8 @@ def _safe_fallback(schema: Type[SchemaT]) -> SchemaT:
 
 class ValidatedStructuredLLM(RunnableSerializable[Any, SchemaT]):
     schema: Type[SchemaT]
-    model_name: str = "openai/gpt-oss-20b"
-    gemini_model_name: str = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+    model_name: str = model_default("orchestrator")             # config/ai_config.yaml
+    gemini_model_name: str = model("orchestrator_backup")       # R4.1.6 backup when Groq is down
     timeout: float = DEFAULT_LLM_TIMEOUT_SEC
     _llm: Any = None
     _backup_llm: Any = None
@@ -141,7 +142,7 @@ class ValidatedStructuredLLM(RunnableSerializable[Any, SchemaT]):
         if self._backup_llm is None:
             raise RuntimeError("Gemini backup LLM unavailable")
         msgs = [
-            SystemMessage(content="Return ONLY a valid JSON object matching the requested schema."),
+            SystemMessage(content=prompt("structured_backup")),   # config/ai_config.yaml
             HumanMessage(content=prompt_text),
         ]
         return self._backup_llm.invoke(msgs)
@@ -149,7 +150,7 @@ class ValidatedStructuredLLM(RunnableSerializable[Any, SchemaT]):
     def _repair_once(self, call_fn: Any, bad_out: Any, err: Exception) -> SchemaT:
         fields = {k: str(v.annotation) for k, v in self.schema.model_fields.items()}
         msgs = [
-            SystemMessage(content="Fix the output into valid JSON matching the schema. JSON only."),
+            SystemMessage(content=prompt("structured_repair")),   # config/ai_config.yaml
             HumanMessage(content=f"Schema: {fields}\nError: {err}\nOutput: {str(bad_out)[:1000]}"),
         ]
         if call_fn == self._call_groq and self._llm is not None:
@@ -171,6 +172,10 @@ class ValidatedStructuredLLM(RunnableSerializable[Any, SchemaT]):
 
     def invoke(self, input: Any, config: Any = None, **kwargs: Any) -> SchemaT:
         prompt_text = self._prompt_text(input)
+        # R4.3.6: routing / intent never need a phone number or email, and they never belong in a reply,
+        # so they are masked before the prompt leaves for Groq / Gemini (names stay: the reply may greet the client)
+        from backend.guardrails.pii import mask_contacts
+        prompt_text = mask_contacts(prompt_text)
 
         # 1) Primary: Groq
         try:
@@ -192,9 +197,6 @@ class ValidatedStructuredLLM(RunnableSerializable[Any, SchemaT]):
         return _safe_fallback(self.schema)
 
 
-def structured_llm(
-    schema: Type[SchemaT],
-    model_name: str = "openai/gpt-oss-20b",
-    timeout: float = DEFAULT_LLM_TIMEOUT_SEC,
-) -> ValidatedStructuredLLM[SchemaT]:
-    return ValidatedStructuredLLM(schema=schema, model_name=model_name, timeout=timeout)
+def structured_llm(schema: Type[SchemaT], model_name: str | None = None,
+                   timeout: float = DEFAULT_LLM_TIMEOUT_SEC) -> ValidatedStructuredLLM[SchemaT]:
+    return ValidatedStructuredLLM(schema=schema, model_name=model_name or model("orchestrator"), timeout=timeout)

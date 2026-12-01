@@ -191,6 +191,7 @@ from collections import Counter
 from pathlib import Path
 
 from backend.config import setting
+from backend.guardrails import limits          # R4.3.4: photo size / type, 3D jobs per session
 from backend.schema.design import DesignPreferences
 from backend.schema.plan import load_plan
 from backend.schema.staging import load_catalog, save_staging
@@ -271,13 +272,17 @@ def read_photo(path, catalog=None):
     return {"kind": seen.kind or "", "width_m": seen.width_m, "note": note}
 
 
-def raw_model(photo, generator, say=print):
+def raw_model(photo, generator, say=print, session_id=None):
     """Photo -> raw GLB. Made once per photo and generator; a second run with the same photo reuses it."""
     digest = hashlib.sha1(Path(photo).read_bytes()).hexdigest()[:12]
     raw = RAW_DIR / f"{generator}_{digest}.glb"
     if raw.exists():
         say("     3D model reused (same photo as before)")
         return raw
+    if session_id is not None:            # R4.3.4: a reused model costs nothing, so only new jobs count
+        allowed = limits.register_3d_job(session_id)
+        if not allowed.ok:
+            raise RuntimeError(allowed.message)
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     # a coloured piece takes about 3 minutes on a T4; wait up to 10 instead of the client's default 5
@@ -585,8 +590,12 @@ def add_photos(files, paths, table, property_id):
     paths, table = list(paths or []), _table(table) if paths else pd.DataFrame(columns=COLUMNS)
     if not files:
         return table, "Choose one or more photos first (one piece per photo).", paths, _pick(paths), None
-    catalog, rows, new, same = load_catalog(), [], [], 0
+    catalog, rows, new, same, refused = load_catalog(), [], [], 0, []
     for f in files:
+        ok = limits.check_image(_path(f))          # R4.3.4: size and real image type
+        if not ok.ok:
+            refused.append(f"{Path(_path(f)).name}: {ok.message}")
+            continue
         kept = _keep_photo(_path(f), paths + new)
         if kept is None:
             same += 1
@@ -600,6 +609,8 @@ def add_photos(files, paths, table, property_id):
     msg = f"Added {len(new)} photo(s); {len(paths)} in the list now."
     if same:
         msg += f" {same} were already in the list."
+    if refused:
+        msg += "\nNot added:\n" + "\n".join(refused)
     msg += f"\nCheck 'what is it' (one of: {', '.join(KINDS)}) and the width, then Furnish."
     missing = sum(not str(r or "").strip() for r in table["what is it"])
     if missing:
@@ -627,6 +638,9 @@ def replace_piece(label, file, paths, table, property_id):
     if label not in _names(paths) or not file:
         return table, "Pick the piece and choose its new photo first.", paths, _pick(paths, label), None
     i = _names(paths).index(label)
+    ok = limits.check_image(_path(file))           # R4.3.4
+    if not ok.ok:
+        return table, ok.message, paths, _pick(paths, label), None
     kept = _keep_photo(_path(file), paths[:i] + paths[i + 1:] + [paths[i]])
     if kept is None:
         return table, "That photo is already in the list.", paths, _pick(paths, label), None
@@ -657,8 +671,9 @@ def start_over():
 
 # ---------- furnish ----------
 def furnish(paths, table, property_id, density, must_have, exclude, dining_seats, style_brief, planner, generator,
-            keep_layout, last_staging):
+            keep_layout, last_staging, request: gr.Request = None):
     """Streams (report, view, download, pieces, piece choices, staging, catalog, item choices) while it works."""
+    session_id = getattr(request, "session_hash", None) or "furnish"     # R4.3.4: 3D jobs per browser session
     lines = []
     say = lines.append
     keep = gr.update()
@@ -692,7 +707,7 @@ def furnish(paths, table, property_id, density, must_have, exclude, dining_seats
         say(f"{n}/{len(pieces)} {p['label']} ({p['slot']}): making the 3D model...")
         yield out()
         try:
-            p["raw"] = raw_model(p["photo"], generator, say)
+            p["raw"] = raw_model(p["photo"], generator, say, session_id=session_id)
             ready.append(p)
         except Exception as e:          # server down, quota used up, bad photo ...
             say(f"     failed: {type(e).__name__}: {str(e)[:160]}")
@@ -872,6 +887,12 @@ with gr.Blocks(title="Smart Semsar - furnish with your own furniture") as demo:
     gr.Markdown(f"Keys found: GEMINI_API_KEY {'yes' if setting('GEMINI_API_KEY') else 'no'} · "
                 f"GROQ_API_KEY {'yes' if setting('GROQ_API_KEY') else 'no'} · "
                 f"planner model: {PLANNER_MODEL.name if PLANNER_MODEL else 'none (rules only)'}")
+    # R4.3.7: the Hunyuan3D licence asks the provider to name itself and say Tencent does not endorse it,
+    # and its use policy asks to say the 3D content is AI-generated
+    gr.Markdown("<small>Provided by the Smart Semsar team. The 3D models are AI-generated with Tencent Hunyuan3D-2 "
+                "(Tencent Hunyuan 3D 2.0 Community License; Smart Semsar is not affiliated with or endorsed by "
+                "Tencent) or TripoSR (MIT). Not available in the EU, the UK or South Korea. "
+                "See THIRD_PARTY_NOTICES.md.</small>")
 
     read_btn.click(add_photos, [photos, paths, table, listing], [table, report, paths, piece, photos])
     clear_btn.click(start_over, None, [table, report, paths, piece, made, staging_st, catalog_st, view, download, item])

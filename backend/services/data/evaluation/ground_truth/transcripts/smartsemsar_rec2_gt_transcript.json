@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0",
+  "call_id": "smartsemsar_rec2",
+  "status": "ready",
+  "language": "ar",
+  "annotator": "human_reviewed_whisper_multipass_waveform_aligned",
+  "provenance": "Whisper large-v3 multi-pass draft, then listened to and corrected by a human reviewer (2026-11-24): [Unclear] words filled in and wording fixed; timestamps and speaker roles kept.",
+  "reference_transcript": "كنت حابب أعرف إيه المواصفات اللي في دماغك، منطقة، عدد الغرف محتاجة حاجة في العاصمة الإدارية تمام، العاصمة الإدارية، كم غرفة تقريباً؟ إيجار ولا تمليك؟ والميزانية في حدود كام؟ امم ثلاث أوض  تمليك اتنين ونص مليون ماشي، شقة 3 غرف تمليك في العاصمة الإدارية حوالي 2.5 مليون جنيه شكراً لاتصال حضرتك، في أمان الله",
+  "segments": [
+    {
+      "start": 0.13,
+      "end": 4.31,
+      "speaker_id": "SPK_2",
+      "role": "broker",
+      "text": "كنت حابب أعرف إيه المواصفات اللي في دماغك، منطقة، عدد الغرف",
+      "boundary": "silence_edge"
+    },
+    {
+      "start": 4.78,
+      "end": 7.64,
+      "speaker_id": "SPK_1",
+      "role": "client",
+      "text": "محتاجة حاجة في العاصمة الإدارية",
+      "boundary": "silence_edge"
+    },
+    {
+      "start": 8.61,
+      "end": 14.53,
+      "speaker_id": "SPK_2",
+      "role": "broker",
+      "text": "تمام، العاصمة الإدارية، كم غرفة تقريباً؟ إيجار ولا تمليك؟ والميزانية في حدود كام؟",
+      "boundary": "silence_edge",
+      "review_note": "فيه وقفة قصيرة 11.300–11.550"
+    },
+    {
+      "start": 15.15,
+      "end": 15.8,
+      "speaker_id": "SPK_1",
+      "role": "client",
+      "text": "امم",
+      "boundary": "silence_edge",
+      "review_note": "صوت تردد"
+    },
+    {
+      "start": 16.87,
+      "end": 17.74,
+      "speaker_id": "SPK_1",
+      "role": "client",
+      "text": "ثلاث أوض",
+      "boundary": "silence_edge"
+    },
+    {
+      "start": 18.81,
+      "end": 19.84,
+      "speaker_id": "SPK_1",
+      "role": "client",
+      "text": "[Unclear]",
+      "boundary": "silence_edge",
+      "review_note": "فيه كلام بس مش مفهوم (التمريرات مختلفة تماماً)"
+    },
+    {
+      "start": 20.68,
+      "end": 21.22,
+      "speaker_id": "SPK_1",
+      "role": "client",
+      "text": "تمليك",
+      "boundary": "silence_edge"
+    },
+    {
+      "start": 21.58,
+      "end": 22.63,
+      "speaker_id": "SPK_1",
+      "role": "client",
+      "text": "اتنين ونص مليون",
+      "boundary": "silence_edge",
+      "review_note": "اتاخدت من نافذة السياق؛ التمريرة الأولى كتبتها \"2.5 مليون\""
+    },
+    {
+      "start": 23.65,
+      "end": 28.66,
+      "speaker_id": "SPK_2",
+      "role": "broker",
+      "text": "ماشي، شقة 3 غرف تمليك في العاصمة الإدارية حوالي 2.5 مليون جنيه",
+      "boundary": "silence_edge"
+    },
+    {
+      "start": 29.09,
+      "end": 31.14,
+      "speaker_id": "SPK_2",
+      "role": "broker",
+      "text": "شكراً لاتصال حضرتك، في أمان الله",
+      "boundary": "silence_edge"
+    }
+  ]
+}

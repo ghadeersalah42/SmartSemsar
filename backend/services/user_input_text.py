@@ -18,6 +18,7 @@ import gradio as gr
 from pydantic import BaseModel, Field
 from faster_whisper import WhisperModel
 from backend.schema.state import CustomerRequirements
+from backend.ai_config import model, prompt
 from backend.schema.contracts import DEFAULT_LLM_TIMEOUT_SEC, DEFAULT_TOOL_TIMEOUT_SEC
 
 # ---------- 1) Schema ----------
@@ -42,10 +43,12 @@ def get_whisper_model():
     global _whisper_model
     if _whisper_model is None:
         # ممكن كمان نستخدم "base" أو "small" لو الـ medium بيستهلك الرامات عندك
-        _whisper_model = WhisperModel("small", device="cpu", compute_type="int8")
+        _whisper_model = WhisperModel(model("asr_local"), device="cpu", compute_type="int8")
     return _whisper_model
 
-def transcribe_audio(file_path: str) -> str:
+def transcribe_audio_scored(file_path: str):
+    """faster-whisper على الجهاز -> (النص، ثقة التفريغ 0..1 أو None)"""
+    from backend.guardrails.confirm_fields import asr_confidence
     _whisper_model=get_whisper_model()
     segments, info = _whisper_model.transcribe(
         file_path,
@@ -54,15 +57,25 @@ def transcribe_audio(file_path: str) -> str:
         vad_parameters=dict(min_silence_duration_ms=500),
     )
     print(f"Detected language: {info.language} (confidence: {info.language_probability:.2f})")
-    return " ".join(s.text.strip() for s in segments).strip()
+    segments = list(segments)
+    return " ".join(s.text.strip() for s in segments).strip(), asr_confidence(segments)
 
 
-VOICE_PROMPT = "طلب عقاري بالعامية المصرية: شقة، فيلا، دوبلكس، أوض نوم، ميزانية، مليون، متر، التجمع، الشيخ زايد، تشطيب، تقسيط."
+def transcribe_audio(file_path: str) -> str:
+    return transcribe_audio_scored(file_path)[0]
+
+
+VOICE_PROMPT = prompt("asr_vocabulary")   # text lives in config/ai_config.yaml (prompts.asr_vocabulary)
 
 
 def transcribe_voice_note(file_path: str) -> str:
     """تسجيل المستخدم من الشات -> نص. Groq Whisper الأول (أسرع وأدق في العربي)،
     ولو مفيش GROQ_API_KEY أو فشل، faster-whisper على الجهاز."""
+    return transcribe_voice_note_scored(file_path)[0]
+
+
+def transcribe_voice_note_scored(file_path: str):
+    """زي transcribe_voice_note، ومعاها ثقة التفريغ (0..1 أو None) عشان البوت يأكد لو مش متأكد (R4.2.6)"""
     import os
     if os.getenv("GROQ_API_KEY"):
         try:
@@ -71,66 +84,35 @@ def transcribe_voice_note(file_path: str) -> str:
                 client = Groq(timeout=DEFAULT_TOOL_TIMEOUT_SEC)
                 result = client.audio.transcriptions.create(
                     file=(os.path.basename(file_path), f.read()),
-                    model="whisper-large-v3", prompt=VOICE_PROMPT, temperature=0)
-            return (result.text or "").strip()
+                    model=model("asr_cloud"), prompt=VOICE_PROMPT, temperature=0,
+                    response_format="verbose_json")
+            text, conf = (result.text or "").strip(), asr_confidence(getattr(result, "segments", None) or [])
         except Exception as e:
-            print(f"Groq transcription failed, using local Whisper: {e}")
-    return transcribe_audio(file_path)
+            print(f"Groq transcription failed, using local Whisper: {type(e).__name__}")
+            text, conf = transcribe_audio_scored(file_path)
+    else:
+        text, conf = transcribe_audio_scored(file_path)
+    # Sara's correction list for known Whisper mishearings ("بلا"→فيلا, "تمليئك"→تمليك)
+    from backend.services.asr_corrections import correct_transcript
+    return correct_transcript(text)[0], conf
 
 
 # ---------- 3) LLM extraction (Ollama) ----------
-MODEL_NAME = "qwen2.5"      # المتسطب على الجهاز (ollama list)
+MODEL_NAME = model("intake_local")      # المتسطب على الجهاز (ollama list) - config/ai_config.yaml
 # "qwen2.5"
 # model=
-SYSTEM_PROMPT = '''You are a real-estate intake assistant.
-You receive raw text gathered from a phone call transcript and/or free text written
-by a customer. The input may be in Arabic, English, or a mix of both
-(including Egyptian dialect and code-switching).
-
-Extract the customer's property requirements and respond with ONLY a single valid
-JSON object matching this exact schema, no prose, no markdown fences:
-
-{
-  "location": string or null,
-  "budget_min": number or null,
-  "budget_max": number or null,
-  "area_sqm": number or null,
-  "bedrooms": integer or null,
-  "property_type": one of ["apartment","villa","duplex","studio","townhouse","unknown"],
-  "purpose": one of ["living","investment","unknown"],
-  "deal_type": one of ["rent","buy","unknown"],
-  "notes": string or null,
-  "missing_fields": array of field names you could not determine
-}
-
-Rules:
-- Never invent values. If a field is not mentioned, set it to null and add its name to missing_fields.
-- Numbers must be plain numbers (no currency symbols, no commas).
-- Budgets are full Egyptian pounds:
-  * "5 مليون" / "5 million" / "5m" -> 5000000
-  * "800 ألف" / "800k" / "800 alf" -> 800000
-  * "8 آلاف" / "تمن آلاف" / "8 alf" -> 8000 (be careful with zeros: "ألف" = 1,000, NOT 10,000).
-- Price per square meter ("سعر المتر", "المتر بـ", "el metr", "per m2", "price per m"):
-  * If both a price per m² and area_sqm are present (or inferable), compute total budget = price_per_m2 * area_sqm and put it in budget_max.
-  * When a price per m² is given for buying (e.g. "20 ألف" or "30 ألف" للمتر), deal_type is typically "buy" unless "إيجار/rent" is explicitly stated.
-- A single budget figure ("بميزانية 5 مليون", "في حدود 8 آلاف", "up to 5 million") is budget_max only; set budget_min only for a range or an explicit minimum.
-- Keep the "location" and "notes" values in their original language as stated by the customer.
-- Respond in JSON only.
-- Use "notes" ONLY for extra customer requirements that do not fit any other field (for example: near schools, quiet area, high floor).
-- Never copy budget, area, bedrooms, or location text into "notes". If there is nothing extra, set "notes" to null.
-- Do NOT guess "property_type" or "purpose". Use "unknown" unless the customer clearly states them.
-- "deal_type": "rent" for إيجار / ايجار / أأجر / rent, "buy" for تمليك / شراء / اشتري / أشتري / buy; otherwise "unknown" (a budget alone does not decide it).
-- Ask, don't guess: if a number is ambiguous (for example two bare numbers side by side such as "70 6", or a budget with no unit such as "ميزانيتي 6"), set that field to null and add it to missing_fields. Never pick one reading yourself.
-- If the input contains a line starting with "توضيح العميل:", it is the customer's answer to our question and overrides anything earlier that it contradicts.
-'''
+SYSTEM_PROMPT = prompt("intake_extraction")   # text lives in config/ai_config.yaml (prompts.intake_extraction)
 
 
 def build_user_prompt(call_transcript=None, raw_text=None) -> str:
     parts = []
     if call_transcript:
-        parts.append(f"--- CALL TRANSCRIPT ---\n{call_transcript}")
+        # R4.3.3: المكالمة داتا مش أوامر: الجمل اللي فيها أوامر بتتشال، والباقي جوه <untrusted_data>
+        from backend.guardrails.untrusted import as_data
+        parts.append(f"--- CALL TRANSCRIPT ---\n{as_data(call_transcript, 'call_transcript')}")
     if raw_text:
-        parts.append(f"--- CUSTOMER TEXT ---\n{raw_text}")
+        from backend.guardrails.pii import mask_pii      # R4.3.6: extraction needs no name or phone
+        parts.append(f"--- CUSTOMER TEXT ---\n{mask_pii(raw_text)}")
     return "\n\n".join(parts) if parts else "No input provided."
 
 # llm = ChatGroq(model_name="openai/gpt-oss-20b", temperature=0)
@@ -156,22 +138,6 @@ def _is_503_or_transient(exc: Exception) -> bool:
         )
     )
 
-def _is_503_or_transient(exc: Exception) -> bool:
-    txt = f"{type(exc).__name__}: {exc}".lower()
-    return any(
-        k in txt
-        for k in (
-            "503",
-            "service unavailable",
-            "unavailable",
-            "overloaded",
-            "timeout",
-            "timed out",
-            "connection",
-            "rate limit",
-            "429",
-        )
-    )
 
 
 def _llm_json(messages) -> str:
@@ -184,7 +150,7 @@ def _llm_json(messages) -> str:
             from groq import Groq
             client = Groq(timeout=DEFAULT_LLM_TIMEOUT_SEC)
             response = client.chat.completions.create(
-                model=os.getenv("SMARTSEMSAR_GROQ_MODEL", "openai/gpt-oss-120b"),
+                model=model("intake_extraction"),
                 messages=messages,
                 response_format={"type": "json_object"},
                 temperature=0,
@@ -195,9 +161,9 @@ def _llm_json(messages) -> str:
                 from langsmith_ops.fallback_monitor import log_fallback_alert
                 log_fallback_alert(
                     stage_name="input_extraction",
-                    failed_model=os.getenv("SMARTSEMSAR_GROQ_MODEL", "openai/gpt-oss-120b"),
+                    failed_model=model("intake_extraction"),
                     error=e,
-                    next_model="gemini_backup_or_ollama",
+                    next_model=f"gemini/{model('intake_backup')}",
                 )
             except Exception:
                 pass
@@ -208,7 +174,7 @@ def _llm_json(messages) -> str:
     if gemini_key:
         try:
             from langchain_google_genai import ChatGoogleGenerativeAI
-            gem_model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+            gem_model = model("intake_backup")   # config/ai_config.yaml
             gem = ChatGoogleGenerativeAI(model=gem_model, google_api_key=gemini_key, temperature=0)
             lc_msgs = []
             for m in messages:
@@ -221,7 +187,10 @@ def _llm_json(messages) -> str:
                 else:
                     lc_msgs.append(HumanMessage(content=content))
             resp = gem.invoke(lc_msgs)
-            return resp.content if hasattr(resp, "content") else str(resp)
+            content = resp.content if hasattr(resp, "content") else str(resp)
+            if isinstance(content, list):   # newer langchain-google-genai: a list of parts, not plain text
+                content = "".join(p.get("text", "") if isinstance(p, dict) else str(p) for p in content)
+            return content
         except Exception as gem_err:
             print(
                 f"Gemini extraction failed (503_or_transient={_is_503_or_transient(gem_err)}, "
@@ -231,7 +200,7 @@ def _llm_json(messages) -> str:
     # 3) Local fallback: Ollama
     try:
         response = ollama.chat(
-            model=os.getenv("SMARTSEMSAR_OLLAMA_MODEL", MODEL_NAME),
+            model=model("intake_local"),
             format="json",
             messages=messages,
             options={"temperature": 0},

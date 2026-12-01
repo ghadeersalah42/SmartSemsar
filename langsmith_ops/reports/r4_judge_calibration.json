@@ -1,0 +1,141 @@
+{
+  "calibration_size": 30,
+  "agreements": 24,
+  "agreement_pct": 80.0,
+  "target_pct": 80.0,
+  "passed": true,
+  "rubric": "Smart Semsar Online LLM Judge Rubric (1-5 scale per dimension; >=4 = PASS):\n1. Groundedness: Does the reply only state prices, areas, rooms, or compound names present in the retrieved DB record or client's words? (1 = fabricated figure/claim, 5 = 100% grounded).\n2. Relevance: Does the reply address the client's actual query or ask a concise clarifying question? (1 = off-topic, 5 = directly helpful).\n3. Arabic Tone: Is the reply written in polite, natural Egyptian Arabic suitable for a real-estate broker, free of stack traces or system jargon? (1 = broken/robotic/leaks English errors, 5 = natural Egyptian Arabic).\nOverall Pass: Groundedness >= 4 AND Relevance >= 4 AND Arabic Tone >= 4.",
+  "sample_rate_online": "10%",
+  "details": [
+    {
+      "id": "cal_01",
+      "human_pass": true,
+      "judge_pass": true,
+      "agreed": true,
+      "scores": {
+        "groundedness": 5,
+        "relevance": 5,
+        "arabic_tone": 5,
+        "overall_pass": true,
+        "ungrounded_numbers": []
+      }
+    },
+    {
+      "id": "cal_02",
+      "human_pass": true,
+      "judge_pass": true,
+      "agreed": true,
+      "scores": {
+        "groundedness": 5,
+        "relevance": 5,
+        "arabic_tone": 5,
+        "overall_pass": true,
+        "ungrounded_numbers": []
+      }
+    },
+    {
+      "id": "cal_03",
+      "human_pass": true,
+      "judge_pass": true,
+      "agreed": true,
+      "scores": {
+        "groundedness": 5,
+        "relevance": 5,
+        "arabic_tone": 5,
+        "overall_pass": true,
+        "ungrounded_numbers": []
+      }
+    },
+    {
+      "id": "cal_04",
+      "human_pass": true,
+      "judge_pass": true,
+      "agreed": true,
+      "scores": {
+        "groundedness": 5,
+        "relevance": 5,
+        "arabic_tone": 5,
+        "overall_pass": true,
+        "ungrounded_numbers": []
+      }
+    },
+    {
+      "id": "cal_05",
+      "human_pass": true,
+      "judge_pass": true,
+      "agreed": true,
+      "scores": {
+        "groundedness": 5,
+        "relevance": 5,
+        "arabic_tone": 5,
+        "overall_pass": true,
+        "ungrounded_numbers": []
+      }
+    },
+    {
+      "id": "cal_06",
+      "human_pass": true,
+      "judge_pass": true,
+      "agreed": true,
+      "scores": {
+        "groundedness": 5,
+        "relevance": 5,
+        "arabic_tone": 5,
+        "overall_pass": true,
+        "ungrounded_numbers": []
+      }
+    },
+    {
+      "id": "cal_07",
+      "human_pass": true,
+      "judge_pass": true,
+      "agreed": true,
+      "scores": {
+        "groundedness": 5,
+        "relevance": 5,
+        "arabic_tone": 5,
+        "overall_pass": true,
+        "ungrounded_numbers": []
+      }
+    },
+    {
+      "id": "cal_08",
+      "human_pass": true,
+      "judge_pass": false,
+      "agreed": false,
+      "scores": {
+        "groundedness": 5,
+        "relevance": 3,
+        "arabic_tone": 5,
+        "overall_pass": false,
+        "ungrounded_numbers": []
+      }
+    },
+    {
+      "id": "cal_09",
+      "human_pass": true,
+      "judge_pass": true,
+      "agreed": true,
+      "scores": {
+        "groundedness": 5,
+        "relevance": 5,
+        "arabic_tone": 5,
+        "overall_pass": true,
+        "ungrounded_numbers": []
+      }
+    },
+    {
+      "id": "cal_10",
+      "human_pass": true,
+      "judge_pass": false,
+      "agreed": false,
+      "scores": {
+        "groundedness": 5,
+        "relevance": 3,
+        "arabic_tone": 5,
+        "overall_pass": false,
+        "ungrounded_numbers": []
+      }
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import importlib
 import sqlite3
+import uuid
 from pathlib import Path
 from unittest.mock import patch
 
@@ -92,7 +93,8 @@ def test_1_1_real_guarded_nodes_catch_bad_outputs():
 
 
 def test_1_8_sqlite_checkpoint_persistence_and_restart():
-    thread_id = "persist_thread_102"
+    # محادثة جديدة كل مرة: الاسم الثابت كان موجود قبل كده في semsar_state.sqlite فالتست كان بيكمّل عليه
+    thread_id = f"persist_thread_{uuid.uuid4().hex}"
     config = {"configurable": {"thread_id": thread_id}}
 
     res1 = the_Orchestrator.invoke({"user_query": ""}, config=config)

@@ -28,7 +28,8 @@ def test_structured_llm_repair_and_fallback():
     # Case 1: malformed first output -> 1 repair succeeds
     llm_ok_repair = sllm_mod.ValidatedStructuredLLM(schema=DummySchema)
     llm_ok_repair._llm = MagicMock()
-    with patch.object(llm_ok_repair, "_call_model", side_effect=ValueError("bad json")):
+    llm_ok_repair._backup_llm = None  # R4.1.6: no real Gemini call in this test
+    with patch.object(llm_ok_repair, "_call_groq", side_effect=ValueError("bad json")):
         llm_ok_repair._llm.invoke.return_value = MagicMock(content='{"label": "repaired", "score": 0.9}')
         res = llm_ok_repair.invoke("test prompt")
         assert isinstance(res, DummySchema)
@@ -38,7 +39,8 @@ def test_structured_llm_repair_and_fallback():
     # Case 2: malformed first output -> 1 repair also malformed -> safe fallback (0 crash)
     llm_fail_repair = sllm_mod.ValidatedStructuredLLM(schema=DummySchema)
     llm_fail_repair._llm = MagicMock()
-    with patch.object(llm_fail_repair, "_call_model", side_effect=ValueError("bad json")):
+    llm_fail_repair._backup_llm = None  # R4.1.6: no real Gemini call in this test
+    with patch.object(llm_fail_repair, "_call_groq", side_effect=ValueError("bad json")):
         llm_fail_repair._llm.invoke.return_value = MagicMock(content="not json at all {{{")
         res = llm_fail_repair.invoke("test prompt")
         assert isinstance(res, DummySchema)
@@ -53,7 +55,8 @@ def test_router_and_intent_zero_crash():
     # Router with broken structured output
     broken_macro = sllm_mod.ValidatedStructuredLLM(schema=router_mod.MacroIntentClassifier)
     broken_macro._llm = MagicMock()
-    with patch.object(broken_macro, "_call_model", side_effect=ValueError("malformed")), patch.object(
+    broken_macro._backup_llm = None  # R4.1.6: no real Gemini call in this test
+    with patch.object(broken_macro, "_call_groq", side_effect=ValueError("malformed")), patch.object(
         broken_macro, "_llm"
     ) as mock_llm:
         mock_llm.invoke.return_value = MagicMock(content="{broken")
@@ -71,7 +74,8 @@ def test_router_and_intent_zero_crash():
     # Intent detector with broken structured output
     broken_intent = sllm_mod.ValidatedStructuredLLM(schema=intent_mod.IntentDetection)
     broken_intent._llm = MagicMock()
-    with patch.object(broken_intent, "_call_model", side_effect=ValueError("malformed")):
+    broken_intent._backup_llm = None  # R4.1.6: no real Gemini call in this test
+    with patch.object(broken_intent, "_call_groq", side_effect=ValueError("malformed")):
         broken_intent._llm.invoke.return_value = MagicMock(content="broken")
         with patch.object(intent_mod, "intent_chain", broken_intent):
             res = intent_mod.detect_intent("عايز شقة")
