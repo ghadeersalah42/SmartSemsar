@@ -184,7 +184,10 @@ def _llm_json(messages) -> str:
                 else:
                     lc_msgs.append(HumanMessage(content=content))
             resp = gem.invoke(lc_msgs)
-            return resp.content if hasattr(resp, "content") else str(resp)
+            content = resp.content if hasattr(resp, "content") else str(resp)
+            if isinstance(content, list):   # newer langchain-google-genai: a list of parts, not plain text
+                content = "".join(p.get("text", "") if isinstance(p, dict) else str(p) for p in content)
+            return content
         except Exception as gem_err:
             print(
                 f"Gemini extraction failed (503_or_transient={_is_503_or_transient(gem_err)}, "
