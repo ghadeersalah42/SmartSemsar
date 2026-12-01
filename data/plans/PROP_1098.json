@@ -1,0 +1,1474 @@
+{
+ "schema_version": 1,
+ "plan_id": "PROP_1098_cubicasa_12535",
+ "source": "cubicasa_lookalike",
+ "source_ref": "cubicasa:12535",
+ "listing_id": "PROP_1098",
+ "scale": {
+  "method": "fit_listing_area",
+  "native_px_per_m": 100.09,
+  "factor": 2.0199,
+  "native_area_sqm": 28.19,
+  "target_area_sqm": 115.0
+ },
+ "floors": [
+  {
+   "level": 0,
+   "name": "Floor-1",
+   "rooms": [
+    {
+     "id": "F0_R0",
+     "type": "outdoor",
+     "raw_type": "Space Outdoor Balcony",
+     "polygon": [
+      [
+       11.7187,
+       14.9018
+      ],
+      [
+       11.7187,
+       19.0923
+      ],
+      [
+       0.3832,
+       19.0923
+      ],
+      [
+       0.3868,
+       14.9018
+      ],
+      [
+       11.7187,
+       14.9018
+      ]
+     ],
+     "area_sqm": 47.49
+    },
+    {
+     "id": "F0_R1",
+     "type": "entry",
+     "raw_type": "Space Entry Lobby",
+     "polygon": [
+      [
+       8.6595,
+       4.086
+      ],
+      [
+       11.7177,
+       4.086
+      ],
+      [
+       11.7217,
+       0.4514
+      ],
+      [
+       8.6571,
+       0.444
+      ],
+      [
+       8.6595,
+       4.086
+      ]
+     ],
+     "area_sqm": 11.14
+    },
+    {
+     "id": "F0_R2",
+     "type": "kitchen",
+     "raw_type": "Space Kitchen",
+     "polygon": [
+      [
+       11.7187,
+       7.8343
+      ],
+      [
+       10.5731,
+       7.8343
+      ],
+      [
+       10.5731,
+       6.6581
+      ],
+      [
+       11.7187,
+       6.6581
+      ],
+      [
+       11.7187,
+       4.092
+      ],
+      [
+       5.032,
+       4.092
+      ],
+      [
+       5.032,
+       8.0315
+      ],
+      [
+       5.3559,
+       8.0315
+      ],
+      [
+       5.3559,
+       8.2085
+      ],
+      [
+       11.7187,
+       8.2085
+      ]
+     ],
+     "area_sqm": 26.12
+    },
+    {
+     "id": "F0_R3",
+     "type": "bedroom",
+     "raw_type": "Space Bedroom",
+     "polygon": [
+      [
+       5.3559,
+       8.2085
+      ],
+      [
+       0.8655,
+       8.2085
+      ],
+      [
+       0.8655,
+       14.1154
+      ],
+      [
+       5.3559,
+       14.1154
+      ]
+     ],
+     "area_sqm": 26.52
+    },
+    {
+     "id": "F0_R4",
+     "type": "living",
+     "raw_type": "Space LivingRoom",
+     "polygon": [
+      [
+       11.7187,
+       8.2085
+      ],
+      [
+       5.3559,
+       8.2085
+      ],
+      [
+       5.3559,
+       14.1154
+      ],
+      [
+       11.7187,
+       14.1154
+      ]
+     ],
+     "area_sqm": 37.58
+    },
+    {
+     "id": "F0_R5",
+     "type": "bathroom",
+     "raw_type": "Space Bath Shower",
+     "polygon": [
+      [
+       4.8056,
+       4.206
+      ],
+      [
+       1.0401,
+       4.206
+      ],
+      [
+       1.0401,
+       7.3658
+      ],
+      [
+       2.2026,
+       7.3658
+      ],
+      [
+       2.2026,
+       8.0317
+      ],
+      [
+       4.8056,
+       8.0317
+      ]
+     ],
+     "area_sqm": 13.63
+    }
+   ],
+   "walls": [
+    {
+     "id": "F0_W0",
+     "polygon": [
+      [
+       11.7187,
+       14.1154
+      ],
+      [
+       11.7187,
+       7.8343
+      ],
+      [
+       12.1627,
+       7.8343
+      ],
+      [
+       12.1627,
+       14.9018
+      ]
+     ],
+     "thickness_m": 0.419,
+     "exterior": true,
+     "height_m": 2.7
+    },
+    {
+     "id": "F0_W1",
+     "polygon": [
+      [
+       10.5731,
+       7.8343
+      ],
+      [
+       10.5731,
+       6.6581
+      ],
+      [
+       12.1627,
+       6.6581
+      ],
+      [
+       12.1627,
+       7.8343
+      ]
+     ],
+     "thickness_m": 1.176,
+     "exterior": true,
+     "height_m": 2.7
+    },
+    {
+     "id": "F0_W2",
+     "polygon": [
+      [
+       11.7187,
+       6.6581
+      ],
+      [
+       11.7187,
+       0.444
+      ],
+      [
+       12.1627,
+       0.0
+      ],
+      [
+       12.1627,
+       6.6581
+      ]
+     ],
+     "thickness_m": 0.429,
+     "exterior": true,
+     "height_m": 2.7
+    },
+    {
+     "id": "F0_W3",
+     "polygon": [
+      [
+       12.1627,
+       0.0
+      ],
+      [
+       8.2131,
+       0.0
+      ],
+      [
+       8.6571,
+       0.444
+      ],
+      [
+       11.7187,
+       0.444
+      ]
+     ],
+     "thickness_m": 0.394,
+     "exterior": true,
+     "height_m": 2.7
+    },
+    {
+     "id": "F0_W4",
+     "polygon": [
+      [
+       8.6571,
+       0.444
+      ],
+      [
+       8.6571,
+       2.6851
+      ],
+      [
+       8.2131,
+       2.6851
+      ],
+      [
+       8.2131,
+       0.0
+      ]
+     ],
+     "thickness_m": 0.407,
+     "exterior": true,
+     "height_m": 2.7
+    },
+    {
+     "id": "F0_W5",
+     "polygon": [
+      [
+       8.6577,
+       2.6851
+      ],
+      [
+       8.6577,
+       4.0898
+      ],
+      [
+       8.2131,
+       3.6459
+      ],
+      [
+       8.2131,
+       2.6851
+      ]
+     ],
+     "thickness_m": 0.374,
+     "exterior": true,
+     "height_m": 2.7
+    },
+    {
+     "id": "F0_W6",
+     "polygon": [
+      [
+       8.6577,
+       4.0898
+      ],
+      [
+       5.032,
+       4.0898
+      ],
+      [
+       5.032,
+       3.6459
+      ],
+      [
+       8.2131,
+       3.6459
+      ]
+     ],
+     "thickness_m": 0.417,
+     "exterior": true,
+     "height_m": 2.7
+    },
+    {
+     "id": "F0_W7",
+     "polygon": [
+      [
+       5.032,
+       4.206
+      ],
+      [
+       1.0401,
+       4.206
+      ],
+      [
+       0.0,
+       3.6459
+      ],
+      [
+       5.032,
+       3.6459
+      ]
+     ],
+     "thickness_m": 0.502,
+     "exterior": true,
+     "height_m": 2.7
+    },
+    {
+     "id": "F0_W8",
+     "polygon": [
+      [
+       0.0,
+       3.6459
+      ],
+      [
+       0.0,
+       8.2085
+      ],
+      [
+       1.0401,
+       8.2085
+      ],
+      [
+       1.0401,
+       4.206
+      ]
+     ],
+     "thickness_m": 0.976,
+     "exterior": true,
+     "height_m": 2.7
+    },
+    {
+     "id": "F0_W9",
+     "polygon": [
+      [
+       0.0,
+       8.2085
+      ],
+      [
+       0.0,
+       14.9018
+      ],
+      [
+       0.8655,
+       14.1154
+      ],
+      [
+       0.8655,
+       8.2085
+      ]
+     ],
+     "thickness_m": 0.815,
+     "exterior": true,
+     "height_m": 2.7
+    },
+    {
+     "id": "F0_W10",
+     "polygon": [
+      [
+       0.8655,
+       14.1154
+      ],
+      [
+       11.7187,
+       14.1154
+      ],
+      [
+       12.1627,
+       14.9018
+      ],
+      [
+       0.0,
+       14.9018
+      ]
+     ],
+     "thickness_m": 0.744,
+     "exterior": true,
+     "height_m": 2.7
+    },
+    {
+     "id": "F0_W11",
+     "polygon": [
+      [
+       5.032,
+       8.0315
+      ],
+      [
+       5.032,
+       3.6459
+      ],
+      [
+       4.8056,
+       3.6459
+      ],
+      [
+       4.8056,
+       8.2085
+      ]
+     ],
+     "thickness_m": 0.222,
+     "exterior": false,
+     "height_m": 2.7
+    },
+    {
+     "id": "F0_W12",
+     "polygon": [
+      [
+       0.0,
+       8.2085
+      ],
+      [
+       2.2026,
+       8.2085
+      ],
+      [
+       2.2026,
+       7.3658
+      ],
+      [
+       0.0,
+       7.3658
+      ]
+     ],
+     "thickness_m": 0.843,
+     "exterior": false,
+     "height_m": 2.7
+    },
+    {
+     "id": "F0_W13",
+     "polygon": [
+      [
+       2.2026,
+       8.2085
+      ],
+      [
+       4.8056,
+       8.2085
+      ],
+      [
+       4.8056,
+       8.0317
+      ],
+      [
+       2.2026,
+       8.0317
+      ]
+     ],
+     "thickness_m": 0.177,
+     "exterior": false,
+     "height_m": 2.7
+    },
+    {
+     "id": "F0_W14",
+     "polygon": [
+      [
+       4.8056,
+       8.2085
+      ],
+      [
+       5.3559,
+       8.2085
+      ],
+      [
+       5.3559,
+       8.0315
+      ],
+      [
+       5.032,
+       8.0315
+      ]
+     ],
+     "thickness_m": 0.141,
+     "exterior": false,
+     "height_m": 2.7
+    },
+    {
+     "id": "F0_W15",
+     "polygon": [
+      [
+       5.3559,
+       9.5952
+      ],
+      [
+       5.3559,
+       14.9018
+      ],
+      [
+       5.1252,
+       14.9018
+      ],
+      [
+       5.1252,
+       9.5952
+      ]
+     ],
+     "thickness_m": 0.231,
+     "exterior": false,
+     "height_m": 2.7
+    },
+    {
+     "id": "F0_W16",
+     "polygon": [
+      [
+       11.7187,
+       19.4152
+      ],
+      [
+       11.7187,
+       14.1154
+      ],
+      [
+       12.1627,
+       14.1154
+      ],
+      [
+       12.1627,
+       19.4152
+      ]
+     ],
+     "thickness_m": 0.444,
+     "exterior": false,
+     "height_m": 2.7
+    }
+   ],
+   "doors": [
+    {
+     "id": "F0_W3_D0",
+     "wall_id": "F0_W3",
+     "polygon": [
+      [
+       10.5311,
+       0.0
+      ],
+      [
+       8.7511,
+       0.0
+      ],
+      [
+       8.7511,
+       0.444
+      ],
+      [
+       10.5311,
+       0.444
+      ]
+     ],
+     "width_m": 1.78,
+     "kind": "swing",
+     "height_m": 2.1
+    },
+    {
+     "id": "F0_W10_D0",
+     "wall_id": "F0_W10",
+     "polygon": [
+      [
+       6.0089,
+       14.1154
+      ],
+      [
+       7.7784,
+       14.1154
+      ],
+      [
+       7.7784,
+       14.9018
+      ],
+      [
+       6.0089,
+       14.9018
+      ]
+     ],
+     "width_m": 1.77,
+     "kind": "swing",
+     "height_m": 2.1
+    },
+    {
+     "id": "F0_W11_D0",
+     "wall_id": "F0_W11",
+     "polygon": [
+      [
+       5.032,
+       7.215
+      ],
+      [
+       5.032,
+       5.6424
+      ],
+      [
+       4.8056,
+       5.6424
+      ],
+      [
+       4.8056,
+       7.215
+      ]
+     ],
+     "width_m": 1.573,
+     "kind": "swing",
+     "height_m": 2.1
+    },
+    {
+     "id": "F0_W15_D0",
+     "wall_id": "F0_W15",
+     "polygon": [
+      [
+       5.3559,
+       12.6322
+      ],
+      [
+       5.3559,
+       14.0266
+      ],
+      [
+       5.1252,
+       14.0266
+      ],
+      [
+       5.1252,
+       12.6322
+      ]
+     ],
+     "width_m": 1.394,
+     "kind": "slide",
+     "height_m": 2.1
+    }
+   ],
+   "windows": [
+    {
+     "id": "F0_W10_O0",
+     "wall_id": "F0_W10",
+     "polygon": [
+      [
+       2.1342,
+       14.1154
+      ],
+      [
+       2.9474,
+       14.1154
+      ],
+      [
+       2.9474,
+       14.9018
+      ],
+      [
+       2.1342,
+       14.9018
+      ]
+     ],
+     "width_m": 0.813,
+     "sill_height_m": 0.9,
+     "height_m": 1.2
+    },
+    {
+     "id": "F0_W10_O1",
+     "wall_id": "F0_W10",
+     "polygon": [
+      [
+       2.9474,
+       14.1154
+      ],
+      [
+       4.5245,
+       14.1154
+      ],
+      [
+       4.5245,
+       14.9018
+      ],
+      [
+       2.9474,
+       14.9018
+      ]
+     ],
+     "width_m": 1.577,
+     "sill_height_m": 0.9,
+     "height_m": 1.2
+    },
+    {
+     "id": "F0_W10_O2",
+     "wall_id": "F0_W10",
+     "polygon": [
+      [
+       7.932,
+       14.1154
+      ],
+      [
+       11.0693,
+       14.1154
+      ],
+      [
+       11.0693,
+       14.9018
+      ],
+      [
+       7.932,
+       14.9018
+      ]
+     ],
+     "width_m": 3.137,
+     "sill_height_m": 0.9,
+     "height_m": 1.2
+    }
+   ],
+   "fixtures": [
+    {
+     "id": "F0_X0",
+     "type": "closet",
+     "raw_type": "FixedFurniture CoatCloset",
+     "room_id": "F0_R3",
+     "polygon": [
+      [
+       0.8655,
+       13.516
+      ],
+      [
+       0.8655,
+       14.1154
+      ],
+      [
+       1.4375,
+       14.1154
+      ],
+      [
+       1.4375,
+       13.516
+      ]
+     ],
+     "height_m": 2.1,
+     "elevation_m": 0.0
+    },
+    {
+     "id": "F0_X1",
+     "type": "closet",
+     "raw_type": "FixedFurniture CoatCloset",
+     "room_id": "F0_R3",
+     "polygon": [
+      [
+       0.8655,
+       12.9442
+      ],
+      [
+       0.8655,
+       13.5159
+      ],
+      [
+       1.4375,
+       13.5159
+      ],
+      [
+       1.4375,
+       12.9442
+      ]
+     ],
+     "height_m": 2.1,
+     "elevation_m": 0.0
+    },
+    {
+     "id": "F0_X2",
+     "type": "closet",
+     "raw_type": "FixedFurniture CoatCloset",
+     "room_id": "F0_R3",
+     "polygon": [
+      [
+       0.8666,
+       12.381
+      ],
+      [
+       0.8666,
+       12.9441
+      ],
+      [
+       1.4386,
+       12.9441
+      ],
+      [
+       1.4386,
+       12.381
+      ]
+     ],
+     "height_m": 2.1,
+     "elevation_m": 0.0
+    },
+    {
+     "id": "F0_X3",
+     "type": "closet",
+     "raw_type": "FixedFurniture CoatCloset",
+     "room_id": "F0_R3",
+     "polygon": [
+      [
+       0.8666,
+       11.7998
+      ],
+      [
+       0.8666,
+       12.381
+      ],
+      [
+       1.4386,
+       12.381
+      ],
+      [
+       1.4386,
+       11.7998
+      ]
+     ],
+     "height_m": 2.1,
+     "elevation_m": 0.0
+    },
+    {
+     "id": "F0_X4",
+     "type": "closet",
+     "raw_type": "FixedFurniture CoatCloset",
+     "room_id": "F0_R3",
+     "polygon": [
+      [
+       0.8666,
+       11.2185
+      ],
+      [
+       0.8666,
+       11.7998
+      ],
+      [
+       1.4386,
+       11.7998
+      ],
+      [
+       1.4386,
+       11.2185
+      ]
+     ],
+     "height_m": 2.1,
+     "elevation_m": 0.0
+    },
+    {
+     "id": "F0_X5",
+     "type": "closet",
+     "raw_type": "FixedFurniture Closet",
+     "room_id": "F0_R5",
+     "polygon": [
+      [
+       4.2062,
+       8.0303
+      ],
+      [
+       4.8056,
+       8.0303
+      ],
+      [
+       4.8056,
+       7.7061
+      ],
+      [
+       4.2062,
+       7.7061
+      ]
+     ],
+     "height_m": 2.1,
+     "elevation_m": 0.0
+    },
+    {
+     "id": "F0_X6",
+     "type": "base_cabinet",
+     "raw_type": "FixedFurniture BaseCabinet",
+     "room_id": "F0_R5",
+     "polygon": [
+      [
+       2.2827,
+       8.0303
+      ],
+      [
+       2.8301,
+       8.0303
+      ],
+      [
+       2.8301,
+       7.6517
+      ],
+      [
+       2.2827,
+       7.6517
+      ]
+     ],
+     "height_m": 0.9,
+     "elevation_m": 0.0
+    },
+    {
+     "id": "F0_X7",
+     "type": "sink",
+     "raw_type": "FixedFurniture Sink",
+     "room_id": "F0_R5",
+     "polygon": [
+      [
+       2.2827,
+       8.0303
+      ],
+      [
+       2.8301,
+       8.0303
+      ],
+      [
+       2.8301,
+       7.6517
+      ],
+      [
+       2.2827,
+       7.6517
+      ]
+     ],
+     "height_m": 0.85,
+     "elevation_m": 0.0
+    },
+    {
+     "id": "F0_X8",
+     "type": "toilet",
+     "raw_type": "FixedFurniture Toilet",
+     "room_id": "F0_R5",
+     "polygon": [
+      [
+       1.0983,
+       6.8119
+      ],
+      [
+       1.0983,
+       7.1793
+      ],
+      [
+       1.7231,
+       7.1793
+      ],
+      [
+       1.7231,
+       6.8119
+      ]
+     ],
+     "height_m": 0.8,
+     "elevation_m": 0.0
+    },
+    {
+     "id": "F0_X9",
+     "type": "shower",
+     "raw_type": "FixedFurniture Shower",
+     "room_id": "F0_R5",
+     "polygon": [
+      [
+       1.04,
+       4.9389
+      ],
+      [
+       1.04,
+       5.2586
+      ],
+      [
+       1.2299,
+       5.2586
+      ],
+      [
+       1.2299,
+       4.9389
+      ]
+     ],
+     "height_m": 0.05,
+     "elevation_m": 0.0
+    },
+    {
+     "id": "F0_X10",
+     "type": "other",
+     "raw_type": "FixedFurniture ShowerScreen",
+     "room_id": "F0_R5",
+     "polygon": [
+      [
+       1.04,
+       5.0617
+      ],
+      [
+       1.04,
+       5.0867
+      ],
+      [
+       1.8893,
+       5.0867
+      ],
+      [
+       1.8893,
+       5.0617
+      ]
+     ],
+     "height_m": 2.0,
+     "elevation_m": 0.0
+    },
+    {
+     "id": "F0_X11",
+     "type": "other",
+     "raw_type": "FixedFurniture ShowerScreen",
+     "room_id": "F0_R5",
+     "polygon": [
+      [
+       1.9143,
+       4.2061
+      ],
+      [
+       1.8893,
+       4.2061
+      ],
+      [
+       1.8893,
+       5.0833
+      ],
+      [
+       1.9143,
+       5.0833
+      ]
+     ],
+     "height_m": 2.0,
+     "elevation_m": 0.0
+    },
+    {
+     "id": "F0_X12",
+     "type": "base_cabinet",
+     "raw_type": "FixedFurniture BaseCabinet",
+     "room_id": "F0_R2",
+     "polygon": [
+      [
+       6.9285,
+       4.047
+      ],
+      [
+       5.032,
+       4.047
+      ],
+      [
+       5.032,
+       4.6291
+      ],
+      [
+       6.9285,
+       4.6291
+      ]
+     ],
+     "height_m": 0.9,
+     "elevation_m": 0.0
+    },
+    {
+     "id": "F0_X13",
+     "type": "sink",
+     "raw_type": "FixedFurniture DoubleSinkRight",
+     "room_id": "F0_R2",
+     "polygon": [
+      [
+       6.9226,
+       4.0292
+      ],
+      [
+       6.347,
+       4.0292
+      ],
+      [
+       6.347,
+       4.5871
+      ],
+      [
+       6.9226,
+       4.5871
+      ]
+     ],
+     "height_m": 0.85,
+     "elevation_m": 0.0
+    },
+    {
+     "id": "F0_X14",
+     "type": "appliance",
+     "raw_type": "FixedFurniture ElectricalAppliance SpaceForAppliance2",
+     "room_id": "F0_R2",
+     "polygon": [
+      [
+       6.3448,
+       4.0478
+      ],
+      [
+       5.9207,
+       4.0478
+      ],
+      [
+       5.9207,
+       4.6278
+      ],
+      [
+       6.3448,
+       4.6278
+      ]
+     ],
+     "height_m": 0.85,
+     "elevation_m": 0.0
+    },
+    {
+     "id": "F0_X15",
+     "type": "appliance",
+     "raw_type": "FixedFurniture ElectricalAppliance IntegratedStoveSmall",
+     "room_id": "F0_R2",
+     "polygon": [
+      [
+       5.8931,
+       4.0283
+      ],
+      [
+       5.3908,
+       4.0283
+      ],
+      [
+       5.3908,
+       4.6496
+      ],
+      [
+       5.8931,
+       4.6496
+      ]
+     ],
+     "height_m": 0.85,
+     "elevation_m": 0.0
+    },
+    {
+     "id": "F0_X16",
+     "type": "wall_cabinet",
+     "raw_type": "FixedFurniture WallCabinet",
+     "room_id": "F0_R2",
+     "polygon": [
+      [
+       6.9285,
+       4.0472
+      ],
+      [
+       5.0347,
+       4.0472
+      ],
+      [
+       5.0347,
+       4.3469
+      ],
+      [
+       6.9285,
+       4.3469
+      ]
+     ],
+     "height_m": 0.7,
+     "elevation_m": 1.4
+    },
+    {
+     "id": "F0_X17",
+     "type": "appliance",
+     "raw_type": "FixedFurniture ElectricalAppliance Refrigerator",
+     "room_id": "F0_R1",
+     "polygon": [
+      [
+       11.7188,
+       3.5223
+      ],
+      [
+       11.7188,
+       2.939
+      ],
+      [
+       11.1596,
+       2.939
+      ],
+      [
+       11.1596,
+       3.5223
+      ]
+     ],
+     "height_m": 0.85,
+     "elevation_m": 0.0
+    },
+    {
+     "id": "F0_X18",
+     "type": "closet",
+     "raw_type": "FixedFurniture Closet",
+     "room_id": "F0_R1",
+     "polygon": [
+      [
+       11.7189,
+       2.939
+      ],
+      [
+       11.7189,
+       2.5543
+      ],
+      [
+       11.1599,
+       2.5543
+      ],
+      [
+       11.1599,
+       2.939
+      ]
+     ],
+     "height_m": 2.1,
+     "elevation_m": 0.0
+    },
+    {
+     "id": "F0_X19",
+     "type": "closet",
+     "raw_type": "FixedFurniture Closet",
+     "room_id": "F0_R1",
+     "polygon": [
+      [
+       11.7192,
+       2.5543
+      ],
+      [
+       11.7192,
+       2.069
+      ],
+      [
+       11.1603,
+       2.069
+      ],
+      [
+       11.1603,
+       2.5543
+      ]
+     ],
+     "height_m": 2.1,
+     "elevation_m": 0.0
+    },
+    {
+     "id": "F0_X20",
+     "type": "closet",
+     "raw_type": "FixedFurniture CoatCloset",
+     "room_id": "F0_R1",
+     "polygon": [
+      [
+       11.7188,
+       2.069
+      ],
+      [
+       11.7188,
+       1.4696
+      ],
+      [
+       11.1602,
+       1.4696
+      ],
+      [
+       11.1602,
+       2.069
+      ]
+     ],
+     "height_m": 2.1,
+     "elevation_m": 0.0
+    },
+    {
+     "id": "F0_X21",
+     "type": "closet",
+     "raw_type": "FixedFurniture Closet",
+     "room_id": "F0_R1",
+     "polygon": [
+      [
+       11.7192,
+       0.8774
+      ],
+      [
+       11.7192,
+       0.5009
+      ],
+      [
+       11.1603,
+       0.5009
+      ],
+      [
+       11.1603,
+       0.8774
+      ]
+     ],
+     "height_m": 2.1,
+     "elevation_m": 0.0
+    },
+    {
+     "id": "F0_X22",
+     "type": "closet",
+     "raw_type": "FixedFurniture CoatCloset",
+     "room_id": "F0_R1",
+     "polygon": [
+      [
+       11.7186,
+       1.4696
+      ],
+      [
+       11.7186,
+       0.8774
+      ],
+      [
+       11.16,
+       0.8774
+      ],
+      [
+       11.16,
+       1.4696
+      ]
+     ],
+     "height_m": 2.1,
+     "elevation_m": 0.0
+    },
+    {
+     "id": "F0_X23",
+     "type": "other",
+     "raw_type": "FixedFurniture Housing",
+     "room_id": "F0_R1",
+     "polygon": [
+      [
+       11.1579,
+       0.4495
+      ],
+      [
+       11.1579,
+       0.4986
+      ],
+      [
+       11.7204,
+       0.4986
+      ],
+      [
+       11.7204,
+       0.4495
+      ]
+     ],
+     "height_m": 1.0,
+     "elevation_m": 0.0
+    },
+    {
+     "id": "F0_X24",
+     "type": "column",
+     "raw_type": "Column Rectangle",
+     "room_id": null,
+     "polygon": [
+      [
+       0.0987,
+       19.116
+      ],
+      [
+       0.2871,
+       19.116
+      ],
+      [
+       0.2871,
+       18.5293
+      ],
+      [
+       0.0987,
+       18.5293
+      ]
+     ],
+     "height_m": 2.7,
+     "elevation_m": 0.0
+    },
+    {
+     "id": "F0_X25",
+     "type": "appliance",
+     "raw_type": "FixedFurniture ElectricalAppliance Refrigerator",
+     "room_id": null,
+     "polygon": [
+      [
+       6.8279,
+       3.3569
+      ],
+      [
+       6.8279,
+       4.0442
+      ],
+      [
+       6.9358,
+       4.0442
+      ],
+      [
+       6.9358,
+       3.3569
+      ]
+     ],
+     "height_m": 0.85,
+     "elevation_m": 0.0
+    }
+   ]
+  }
+ ],
+ "total_area_sqm": 114.99
+}
