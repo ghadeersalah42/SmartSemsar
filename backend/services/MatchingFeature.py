@@ -187,7 +187,7 @@ from backend.ai_config import model, threshold
 
 LOCATION_ALIASES = {
     "التجمع الخامس": ["The 5th Settlement"], "التجمع الاول": ["The 1st Settlement"], "التجمع": ["Settlement", "New Cairo"],
-    "القاهرة الجديدة": ["New Cairo"], "نيو كايرو": ["New Cairo"], "القطامية": ["Katameya"], "الرحاب": ["Rehab"],
+    "القاهرة الجديدة": ["New Cairo"], "نيو كايرو": ["New Cairo"], "نيو كيرو": ["New Cairo"], "القطامية": ["Katameya"], "الرحاب": ["Rehab"],
     "مدينتي": ["Madinaty"], "اللوتس": ["Lotus"], "النرجس": ["Narges"], "الاندلس": ["Andalus"], "هايد بارك": ["Hyde Park"],
     "زايد": ["Sheikh Zayed"], "اكتوبر": ["6 October"], "المعادي": ["Maadi"], "دجلة": ["Degla"], "الزمالك": ["Zamalek"],
     "جاردن سيتي": ["Garden City"], "مدينة نصر": ["Nasr City"], "الهرم": ["Haram"], "المقطم": ["Mokattam"],
