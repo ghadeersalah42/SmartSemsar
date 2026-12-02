@@ -6,7 +6,7 @@ import logging
 import os
 from typing import Any, Optional, Type, TypeVar, Union, get_args, get_origin
 
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableSerializable
 from langchain_groq import ChatGroq
 from pydantic import BaseModel
@@ -16,6 +16,17 @@ from backend.schema.contracts import DEFAULT_LLM_TIMEOUT_SEC
 
 logger = logging.getLogger("smart_semsar.structured_llm")
 SchemaT = TypeVar("SchemaT", bound=BaseModel)
+
+# R4.1.6: set when Groq and Gemini both fail and the safe schema is returned, so the UI can switch to
+# degraded mode (notice to the client, filter-only search, booking/report closed) instead of acting on empty output
+_models_down = False
+
+
+def consume_models_down() -> bool:
+    """True once after a call fell back to the safe schema because every model failed."""
+    global _models_down
+    was, _models_down = _models_down, False
+    return was
 
 from backend.ai_config import model, model_default, prompt
 
@@ -38,6 +49,8 @@ def _is_transient_or_503(exc: Exception) -> bool:
 
 
 def _to_json_dict(raw: Any) -> dict[str, Any]:
+    if isinstance(raw, BaseMessage):      # a model reply (e.g. Gemini): parse its text, not the message object
+        raw = raw.content
     if isinstance(raw, BaseModel):
         return raw.model_dump()
     if isinstance(raw, dict):
@@ -115,6 +128,8 @@ class ValidatedStructuredLLM(RunnableSerializable[Any, SchemaT]):
                     model=self.gemini_model_name,
                     google_api_key=api_key,
                     temperature=0,
+                    request_timeout=self.timeout,   # a busy (503) model must not hang the session
+                    retries=0,
                 )
             except Exception as exc:
                 logger.warning("Could not initialize Gemini backup LLM: %s", type(exc).__name__)
@@ -141,8 +156,9 @@ class ValidatedStructuredLLM(RunnableSerializable[Any, SchemaT]):
     def _call_gemini(self, prompt_text: str) -> Any:
         if self._backup_llm is None:
             raise RuntimeError("Gemini backup LLM unavailable")
+        schema_json = json.dumps(self.schema.model_json_schema(), ensure_ascii=False)
         msgs = [
-            SystemMessage(content=prompt("structured_backup")),   # config/ai_config.yaml
+            SystemMessage(content=prompt("structured_backup") + "\nJSON schema:\n" + schema_json),   # config/ai_config.yaml
             HumanMessage(content=prompt_text),
         ]
         return self._backup_llm.invoke(msgs)
@@ -194,6 +210,8 @@ class ValidatedStructuredLLM(RunnableSerializable[Any, SchemaT]):
             )
 
         # 3) Safe fallback without crash or stack trace
+        global _models_down
+        _models_down = True
         return _safe_fallback(self.schema)
 
 

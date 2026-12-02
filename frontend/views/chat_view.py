@@ -796,7 +796,9 @@ def render_chat_flow():
                     }
 
                 from langchain_core.tracers.context import collect_runs
+                from backend.agents.structured_llm import consume_models_down
 
+                consume_models_down()                      # clear any flag left from an earlier turn
                 with collect_runs() as cb:
                     for _ in the_Orchestrator.stream(execution_input, config=config):
                         pass
@@ -806,6 +808,11 @@ def render_chat_flow():
                         for run in cb.traced_runs:
                             trace_url = f"https://smith.langchain.com/runs/{run.id}"
                             print(f"🔗 LangSmith Trace Link: {trace_url}")
+
+                if consume_models_down():                  # R4.1.6: Groq and Gemini both failed -> degraded mode below
+                    raise RuntimeError("Groq and Gemini both unavailable")
+                st.session_state.pop("model_degraded", None)   # the models answered again
+                st.session_state.pop("fallback_properties", None)
 
                 updated_state = the_Orchestrator.get_state(config)
                 if updated_state.tasks and any(task.interrupts for task in updated_state.tasks):
