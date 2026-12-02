@@ -15,7 +15,7 @@
 # that overrides it at run time (the names the code already used, so nothing breaks).
 # =============================================================================
 
-version: 1.7.1
+version: 1.7.2
 
 models:
   # --- conversation (LangGraph agents) ---
@@ -49,6 +49,7 @@ models:
 
 thresholds:
   matching:
+    top_k: 5                      # how many listings a search shows (best first)
     area_tolerance: 0.10          # +/- share of the asked area that still matches
     budget_max_slack: 1.10        # price may go 10 % above budget_max
     budget_min_slack: 0.90        # ... and 10 % below budget_min

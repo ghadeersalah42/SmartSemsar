@@ -4,6 +4,9 @@ from backend.schema.contracts import retry_read_with_backoff
 from backend.guardrails.listing_guard import check_listing, quarantine
 from typing import Optional, Literal, List, Dict, Any
 from langgraph.types import interrupt
+from backend.ai_config import threshold
+
+TOP_K = int(threshold("matching.top_k"))   # config/ai_config.yaml: how many listings a search shows
 
 Property_matching_service = PropertyMatchingService(
     csv_path="data/final_merged_dataset.csv",
@@ -48,7 +51,7 @@ def match_properties_node(state: AgentState) -> Dict[str, Any]:
         }
 
     results = retry_read_with_backoff(
-        lambda: Property_matching_service.search_properties(requirements, all_prop),
+        lambda: Property_matching_service.search_properties(requirements, all_prop, top_k=TOP_K),
         operation_name="search_properties",
     )
 
