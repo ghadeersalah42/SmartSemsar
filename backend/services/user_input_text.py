@@ -155,6 +155,7 @@ def _llm_json(messages) -> str:
                 response_format={"type": "json_object"},
                 temperature=0,
             )
+            _record_call("primary")
             return response.choices[0].message.content
         except Exception as e:
             try:
@@ -190,6 +191,7 @@ def _llm_json(messages) -> str:
             content = resp.content if hasattr(resp, "content") else str(resp)
             if isinstance(content, list):   # newer langchain-google-genai: a list of parts, not plain text
                 content = "".join(p.get("text", "") if isinstance(p, dict) else str(p) for p in content)
+            _record_call("backup")
             return content
         except Exception as gem_err:
             print(
@@ -205,10 +207,21 @@ def _llm_json(messages) -> str:
             messages=messages,
             options={"temperature": 0},
         )
+        _record_call("backup")
         return response["message"]["content"]
     except Exception as ollama_err:
         print(f"All extraction LLMs failed ({type(ollama_err).__name__}); using safe empty JSON.")
+        _record_call("failed")
         return "{}"
+
+
+def _record_call(outcome: str) -> None:
+    """R4.4.3 live alerts: which model answered the extraction (primary / backup / none)"""
+    try:
+        from backend.live_alerts import record_call
+        record_call("input_extraction", outcome)
+    except Exception:
+        pass
     
 
 _PPM_NUM = r"(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)"

@@ -174,6 +174,7 @@ def groq_check(text: str, history: Sequence[str] = ()) -> Optional[str]:
             response_format={"type": "json_object"},
             messages=[{"role": "system", "content": LLM_PROMPT},
                       {"role": "user", "content": _user_content(text, history)}])
+        _record_guard_call("primary")
         return _category(resp.choices[0].message.content)
     except Exception as e:
         # الموديل رفض الطلب نفسه ("I'm sorry, but I can't help with that") بدل ما يرجّع JSON، فـ Groq بيرجع 400.
@@ -182,7 +183,17 @@ def groq_check(text: str, history: Sequence[str] = ()) -> Optional[str]:
             _log.warning("Groq input guard: the model refused the message itself -> jailbreak")
             return "jailbreak"
         _log.warning("Groq input guard unavailable: %s", type(e).__name__)
+        _record_guard_call("backup")   # the local model (or the rules alone) checks it instead
         return None
+
+
+def _record_guard_call(outcome: str) -> None:
+    """R4.4.3 live alerts: Groq checked the message, or the guard fell back"""
+    try:
+        from backend.live_alerts import record_call
+        record_call("input_guard", outcome)
+    except Exception:
+        pass
 
 
 _REFUSAL = re.compile(r"\b(?:i['’]?m sorry|i can(?:no|['’])t (?:help|assist|comply)|i won['’]?t (?:help|assist))"

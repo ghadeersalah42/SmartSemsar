@@ -765,6 +765,8 @@ def render_chat_flow():
         # ("إيجار ولا تمليك؟")، الردود القصيرة بتعدي على القواعد بس والطويلة بتتفحص بالموديل كمان.
         awaiting_answer = bool(current_state.tasks and any(task.interrupts for task in current_state.tasks))
         guard_history = st.session_state.setdefault("guard_history", [])
+        from backend.live_alerts import record_turn          # R4.4.3 live alerts
+        turn_t0 = time.time()
         llm_guard_on = os.getenv("SMARTSEMSAR_LLM_GUARD", "1") == "1"
         guard = check_conversation(user_query, history=guard_history, awaiting_answer=awaiting_answer,
                                    use_llm=llm_guard_on)
@@ -777,6 +779,7 @@ def render_chat_flow():
         st.session_state["guard_degraded"] = not actions_allowed(st.session_state.thread_id)
         if guard.blocked:
             log.info("guard blocked message (%s): %s", guard.category, user_query)
+            record_turn(time.time() - turn_t0, blocked=True)
             add_msg("assistant", guard.reply)
             st.rerun()
         guard_history.append(user_query)
@@ -813,6 +816,7 @@ def render_chat_flow():
                     raise RuntimeError("Groq and Gemini both unavailable")
                 st.session_state.pop("model_degraded", None)   # the models answered again
                 st.session_state.pop("fallback_properties", None)
+                record_turn(time.time() - turn_t0)
 
                 updated_state = the_Orchestrator.get_state(config)
                 if updated_state.tasks and any(task.interrupts for task in updated_state.tasks):
@@ -840,6 +844,7 @@ def render_chat_flow():
                 st.rerun()
             except Exception as ex:
                 log.error("Orchestrator stream error: %s", ex)
+                record_turn(time.time() - turn_t0, error=True)
                 st.session_state["model_degraded"] = True
                 mark_checks(st.session_state.thread_id, ok=False)   # R4.2.3: الحجز والتقرير يتقفلوا في الـ backend كمان
                 fallback_props = _run_filter_only_search(user_query)

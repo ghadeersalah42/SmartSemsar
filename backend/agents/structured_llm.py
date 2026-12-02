@@ -193,15 +193,22 @@ class ValidatedStructuredLLM(RunnableSerializable[Any, SchemaT]):
         from backend.guardrails.pii import mask_contacts
         prompt_text = mask_contacts(prompt_text)
 
+        from backend.live_alerts import record_call   # R4.4.3 live alerts
+        stage = self.schema.__name__
+
         # 1) Primary: Groq
         try:
-            return self._invoke_provider(self._call_groq, prompt_text)
+            out = self._invoke_provider(self._call_groq, prompt_text)
+            record_call(stage, "primary")
+            return out
         except Exception as groq_err:
             logger.warning("Groq failed (%s); trying Gemini backup...", type(groq_err).__name__)
 
         # 2) Backup: Gemini (handles 503 / unavailable / errors)
         try:
-            return self._invoke_provider(self._call_gemini, prompt_text)
+            out = self._invoke_provider(self._call_gemini, prompt_text)
+            record_call(stage, "backup")
+            return out
         except Exception as gem_err:
             logger.warning(
                 "Gemini backup failed (503_or_transient=%s, err=%s); falling back to safe schema.",
@@ -212,6 +219,7 @@ class ValidatedStructuredLLM(RunnableSerializable[Any, SchemaT]):
         # 3) Safe fallback without crash or stack trace
         global _models_down
         _models_down = True
+        record_call(stage, "failed")
         return _safe_fallback(self.schema)
 
 
