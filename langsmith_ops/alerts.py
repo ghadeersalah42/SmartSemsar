@@ -9,6 +9,7 @@ Implements 4 threshold-based alert rules:
 
 import os
 import time
+import html
 import json
 from dataclasses import dataclass
 from typing import Dict, Any, List, Optional
@@ -77,8 +78,8 @@ def send_ops_alert(rule_id: str, observed_value: str, details: str) -> Dict[str,
     if ops_chat_id and bot_token:
         try:
             from backend.services.telegram_service import send_telegram_message
-            res = send_telegram_message(chat_id=ops_chat_id, text=message, bot_token=bot_token)
-            delivered_telegram = bool(res.get("ok"))
+            res = send_telegram_message(chat_id=ops_chat_id, text=html.escape(message), bot_token=bot_token)
+            delivered_telegram = bool(res.get("ok") or res.get("success"))
             delivery_note = "Sent to Telegram ops channel" if delivered_telegram else str(res)
         except Exception as exc:
             delivery_note = f"Telegram send failed (logged locally): {exc}"

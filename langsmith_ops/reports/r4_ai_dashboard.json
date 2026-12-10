@@ -1,15 +1,15 @@
 {
-  "total_sessions": 474,
+  "total_sessions": 588,
   "slo_status": {
     "ttft_chat": {
       "target": "P95 <= 1.0 s",
-      "measured_p50_s": 0.498,
-      "measured_p95_s": 1.173,
+      "measured_p50_s": 0.489,
+      "measured_p95_s": 1.17,
       "pass": false
     },
     "text_session_no_3d": {
       "target": "P95 <= 6.0 s",
-      "measured_p50_s": 1.881,
+      "measured_p50_s": 1.891,
       "measured_p95_s": 3.063,
       "measured_p99_s": 3.459,
       "pass": true
@@ -22,55 +22,55 @@
   },
   "per_stage_latency": {
     "supervisor_router": {
-      "count": 462,
+      "count": 570,
       "p50_ms": 486.25,
       "p95_ms": 740.83,
       "p99_ms": 844.42
     },
     "detect_micro_intent": {
-      "count": 462,
+      "count": 570,
       "p50_ms": 385.6,
       "p95_ms": 659.06,
       "p99_ms": 693.69
     },
     "input_extraction": {
-      "count": 462,
+      "count": 570,
       "p50_ms": 984.45,
       "p95_ms": 1578.76,
       "p99_ms": 1948.15
     },
     "match_properties": {
-      "count": 462,
+      "count": 570,
       "p50_ms": 49.45,
       "p95_ms": 70.54,
       "p99_ms": 71.93
     },
     "llm_furnisher": {
-      "count": 450,
+      "count": 550,
       "p50_ms": 1793.71,
       "p95_ms": 3810.49,
       "p99_ms": 8850.0
     },
     "merged_supervisor_intent": {
-      "count": 6,
+      "count": 8,
       "p50_ms": 1.19,
-      "p95_ms": 1.22,
-      "p99_ms": 1.22
+      "p95_ms": 3.09,
+      "p99_ms": 3.47
     },
     "speech_asr": {
-      "count": 18,
+      "count": 30,
       "p50_ms": 410.0,
       "p95_ms": 410.0,
       "p99_ms": 410.0
     },
     "input_guard": {
-      "count": 18,
+      "count": 30,
       "p50_ms": 120.0,
       "p95_ms": 120.0,
       "p99_ms": 120.0
     },
     "telegram_send_report": {
-      "count": 15,
+      "count": 25,
       "p50_ms": 140.0,
       "p95_ms": 140.0,
       "p99_ms": 140.0
@@ -78,22 +78,22 @@
   },
   "rates": {
     "error_rate_pct": 0.0,
-    "fallback_rate_pct": 0.16,
-    "guardrail_block_rate_pct": 0.63,
-    "clarification_rate_pct": 0.63
+    "fallback_rate_pct": 0.21,
+    "guardrail_block_rate_pct": 0.85,
+    "clarification_rate_pct": 0.85
   },
   "models_answered_breakdown": {
-    "openai/gpt-oss-20b": 948,
-    "openai/gpt-oss-120b": 459,
-    "gemini/gemini-flash-latest": 434,
-    "groq/openai/gpt-oss-120b": 16,
-    "large-v3-turbo": 18,
-    "intfloat/multilingual-e5-small": 12,
-    "gemini-flash-lite-latest": 3
+    "openai/gpt-oss-20b": 1178,
+    "openai/gpt-oss-120b": 565,
+    "gemini/gemini-flash-latest": 530,
+    "groq/openai/gpt-oss-120b": 20,
+    "large-v3-turbo": 30,
+    "intfloat/multilingual-e5-small": 20,
+    "gemini-flash-lite-latest": 5
   },
   "tokens_and_cost": {
-    "avg_tokens_per_session": 3788.7,
-    "avg_cost_egp_per_session": 0.03,
-    "total_cost_egp": 14.2131
+    "avg_tokens_per_session": 3754.1,
+    "avg_cost_egp_per_session": 0.0297,
+    "total_cost_egp": 17.467
   }
 }

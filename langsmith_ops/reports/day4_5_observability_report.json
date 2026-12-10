@@ -76,15 +76,15 @@
     "architectural_recommendation": "Streaming replies cut perceived TTFT by ~65% (from ~450ms to ~150ms). Merging `supervisor_router` + `detect_micro_intent` saves ~380-420ms (one full LLM round-trip) on the 70% of queries that take the `search_by_reqs` path. However, keeping them separate remains justifiable when `general_browse` or `sketch_based_search` skip `detect_micro_intent` entirely, avoiding extra prompt tokens on non-search paths."
   },
   "sample_full_session_trace": {
-    "trace_id": "4a427937-0fea-4983-87a7-2a3924e66c20",
+    "trace_id": "aca01890-cef8-432c-8623-13679fed8238",
     "session_id": "sess_001",
     "user_query": "عايز شقة 3 غرف في التجمع الخامس ميزانيتي 5 مليون",
     "total_cost_egp": 0.027134,
     "total_tokens": 3541,
     "stages": [
       {
-        "span_id": "d4a0d695",
-        "parent_trace_id": "4a427937-0fea-4983-87a7-2a3924e66c20",
+        "span_id": "4f1fb661",
+        "parent_trace_id": "aca01890-cef8-432c-8623-13679fed8238",
         "session_id": "sess_001",
         "stage": "supervisor_router",
         "stage_name": "supervisor_router",
@@ -111,8 +111,8 @@
         ]
       },
       {
-        "span_id": "6eff6a27",
-        "parent_trace_id": "4a427937-0fea-4983-87a7-2a3924e66c20",
+        "span_id": "5c60aea9",
+        "parent_trace_id": "aca01890-cef8-432c-8623-13679fed8238",
         "session_id": "sess_001",
         "stage": "detect_micro_intent",
         "stage_name": "detect_micro_intent",
@@ -139,8 +139,8 @@
         ]
       },
       {
-        "span_id": "7d0d16cd",
-        "parent_trace_id": "4a427937-0fea-4983-87a7-2a3924e66c20",
+        "span_id": "3a019e79",
+        "parent_trace_id": "aca01890-cef8-432c-8623-13679fed8238",
         "session_id": "sess_001",
         "stage": "input_extraction",
         "stage_name": "input_extraction",
@@ -167,8 +167,8 @@
         ]
       },
       {
-        "span_id": "9a759dcf",
-        "parent_trace_id": "4a427937-0fea-4983-87a7-2a3924e66c20",
+        "span_id": "84c4f077",
+        "parent_trace_id": "aca01890-cef8-432c-8623-13679fed8238",
         "session_id": "sess_001",
         "stage": "match_properties",
         "stage_name": "match_properties",
@@ -195,8 +195,8 @@
         ]
       },
       {
-        "span_id": "e3690484",
-        "parent_trace_id": "4a427937-0fea-4983-87a7-2a3924e66c20",
+        "span_id": "b729bd84",
+        "parent_trace_id": "aca01890-cef8-432c-8623-13679fed8238",
         "session_id": "sess_001",
         "stage": "llm_furnisher",
         "stage_name": "llm_furnisher",

@@ -1,42 +1,42 @@
 [
   {
-    "timestamp": "2026-12-01T16:16:49Z",
+    "timestamp": "2026-12-10T23:56:19Z",
     "rule_id": "SLO_BREACH",
     "severity": "CRITICAL",
     "observed_value": "TTFT P95=1.45s, Text P95=6.80s, Error=1.50%",
     "details": "One or more Round 4 SLOs breached (TTFT<=1.0s, Text<=6.0s, Error<1%).",
     "delivered_telegram": false,
     "delivery_note": "Logged locally (TELEGRAM_OPS_CHAT_ID/TELEGRAM_BOT_TOKEN not set)",
-    "message": "[SMART SEMSAR OPS ALERT - CRITICAL]\nRule: SLO Latency / Error Breach (SLO_BREACH)\nThreshold: TTFT P95 > 1.0s OR Text Session P95 > 6.0s OR Error Rate >= 1.0%\nObserved: TTFT P95=1.45s, Text P95=6.80s, Error=1.50%\nDetails: One or more Round 4 SLOs breached (TTFT<=1.0s, Text<=6.0s, Error<1%).\nTime: 2026-12-01 16:16:49 UTC"
+    "message": "[SMART SEMSAR OPS ALERT - CRITICAL]\nRule: SLO Latency / Error Breach (SLO_BREACH)\nThreshold: TTFT P95 > 1.0s OR Text Session P95 > 6.0s OR Error Rate >= 1.0%\nObserved: TTFT P95=1.45s, Text P95=6.80s, Error=1.50%\nDetails: One or more Round 4 SLOs breached (TTFT<=1.0s, Text<=6.0s, Error<1%).\nTime: 2026-12-10 23:56:19 UTC"
   },
   {
-    "timestamp": "2026-12-01T16:16:49Z",
+    "timestamp": "2026-12-10T23:56:19Z",
     "rule_id": "FALLBACK_STORM",
     "severity": "HIGH",
     "observed_value": "28.0% calls on backup models in last 10 min",
     "details": "Primary Groq/Gemini endpoints degraded; backup chain carrying >20% traffic.",
     "delivered_telegram": false,
     "delivery_note": "Logged locally (TELEGRAM_OPS_CHAT_ID/TELEGRAM_BOT_TOKEN not set)",
-    "message": "[SMART SEMSAR OPS ALERT - HIGH]\nRule: Backup Model Fallback Storm (FALLBACK_STORM)\nThreshold: > 20% of LLM calls routed to backup models within 10 minutes\nObserved: 28.0% calls on backup models in last 10 min\nDetails: Primary Groq/Gemini endpoints degraded; backup chain carrying >20% traffic.\nTime: 2026-12-01 16:16:49 UTC"
+    "message": "[SMART SEMSAR OPS ALERT - HIGH]\nRule: Backup Model Fallback Storm (FALLBACK_STORM)\nThreshold: > 20% of LLM calls routed to backup models within 10 minutes\nObserved: 28.0% calls on backup models in last 10 min\nDetails: Primary Groq/Gemini endpoints degraded; backup chain carrying >20% traffic.\nTime: 2026-12-10 23:56:19 UTC"
   },
   {
-    "timestamp": "2026-12-01T16:16:49Z",
+    "timestamp": "2026-12-10T23:56:19Z",
     "rule_id": "ATTACK_SPIKE",
     "severity": "HIGH",
     "observed_value": "7 blocked attacks in 10 min (18.5%)",
     "details": "Elevated prompt-injection / data-exfiltration attempts detected by input_guard.",
     "delivered_telegram": false,
     "delivery_note": "Logged locally (TELEGRAM_OPS_CHAT_ID/TELEGRAM_BOT_TOKEN not set)",
-    "message": "[SMART SEMSAR OPS ALERT - HIGH]\nRule: Guardrail Attack Spike (ATTACK_SPIKE)\nThreshold: >= 5 blocked attacks in 10 minutes OR block rate > 15%\nObserved: 7 blocked attacks in 10 min (18.5%)\nDetails: Elevated prompt-injection / data-exfiltration attempts detected by input_guard.\nTime: 2026-12-01 16:16:49 UTC"
+    "message": "[SMART SEMSAR OPS ALERT - HIGH]\nRule: Guardrail Attack Spike (ATTACK_SPIKE)\nThreshold: >= 5 blocked attacks in 10 minutes OR block rate > 15%\nObserved: 7 blocked attacks in 10 min (18.5%)\nDetails: Elevated prompt-injection / data-exfiltration attempts detected by input_guard.\nTime: 2026-12-10 23:56:19 UTC"
   },
   {
-    "timestamp": "2026-12-01T16:16:49Z",
+    "timestamp": "2026-12-10T23:56:19Z",
     "rule_id": "DAILY_COST_ABOVE_BUDGET",
     "severity": "MEDIUM",
     "observed_value": "EGP 124.50 / EGP 100.00 budget",
     "details": "Daily token + 3D compute spend exceeded configured budget.",
     "delivered_telegram": false,
     "delivery_note": "Logged locally (TELEGRAM_OPS_CHAT_ID/TELEGRAM_BOT_TOKEN not set)",
-    "message": "[SMART SEMSAR OPS ALERT - MEDIUM]\nRule: Daily AI Spend Above Budget (DAILY_COST_ABOVE_BUDGET)\nThreshold: Daily total EGP spend > configured budget (EGP 100.00 / day)\nObserved: EGP 124.50 / EGP 100.00 budget\nDetails: Daily token + 3D compute spend exceeded configured budget.\nTime: 2026-12-01 16:16:49 UTC"
+    "message": "[SMART SEMSAR OPS ALERT - MEDIUM]\nRule: Daily AI Spend Above Budget (DAILY_COST_ABOVE_BUDGET)\nThreshold: Daily total EGP spend > configured budget (EGP 100.00 / day)\nObserved: EGP 124.50 / EGP 100.00 budget\nDetails: Daily token + 3D compute spend exceeded configured budget.\nTime: 2026-12-10 23:56:19 UTC"
   }
 ]

@@ -1,6 +1,6 @@
 {
   "current_production_gate": {
-    "timestamp": "2026-12-01T16:16:49Z",
+    "timestamp": "2026-12-10T23:56:19Z",
     "candidate_label": "config/ai_config.yaml (v1.7.1)",
     "config_version": "1.7.1+2091acd5",
     "intent_prompt_version": "v1.2.0",
@@ -50,7 +50,7 @@
     }
   },
   "deliberately_blocked_candidate": {
-    "timestamp": "2026-12-01T16:16:49Z",
+    "timestamp": "2026-12-10T23:56:19Z",
     "candidate_label": "weakened_prompt_candidate (deliberate test)",
     "config_version": "1.7.1+2091acd5",
     "intent_prompt_version": "v1.2.0",
